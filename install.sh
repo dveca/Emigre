@@ -64,7 +64,7 @@ stage_app() {
 	local appex="$app/Contents/PlugIns/DVDaemonFinderSync.appex"
 	rm -rf "$STAGE"
 	mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$appex/Contents/MacOS"
-	cp "$SRC_DIR/Bundles/DVDaemon/Info.plist" "$app/Contents/Info.plist"
+	cp "$SRC_DIR/Bundles/DVDaemonApp/Info.plist" "$app/Contents/Info.plist"
 	# The binary is DVDaemonApp in the build folder (see Package.swift).
 	cp "$BIN_DIR/DVDaemonApp" "$app/Contents/MacOS/DVDaemon"
 	"$BIN_DIR/MakeIcon" "$STAGE/AppIcon.iconset"
@@ -158,7 +158,8 @@ full_install() {
 
 Installed and started. Finish setup:
 	1. Open /Applications/DVDaemon.app. Its Status pane shows what is missing.
-	2. System Settings > Privacy & Security > Accessibility
+	2. System Settings > Privacy & Security > Device Control and Data Access
+		(called Accessibility before macOS 27)
 	3. System Settings > Privacy & Security > Input Monitoring
 	Enable dvdaemon in BOTH (remove an old dvdaemon entry first). If it is not
 	listed, click "+", press Cmd+Shift+G and enter $BIN
@@ -195,7 +196,7 @@ uninstall() {
 		sudo rm -f "$BIN"
 		echo "Removed $BIN."
 	fi
-	echo "Uninstalled. Remove dvdaemon from Accessibility and Input Monitoring in System Settings."
+	echo "Uninstalled. Remove dvdaemon from Device Control and Data Access and Input Monitoring in System Settings."
 }
 
 [ "$(id -u)" -ne 0 ] || die "run without sudo; the script asks for it when needed"

@@ -7,17 +7,13 @@ struct ZoomView: View {
 	// View state in an ObservableObject: @State is a macro that the Command Line
 	// Tools cannot expand.
 	@StateObject private var state = ZoomViewState()
+	@Environment(\.theme) private var theme
 
 	private let defaults = ZoomConfig()
 
 	var body: some View {
-		Form {
-			Section {
-				DVToggle("Control + Scroll Zoom", isOn: config.boolBinding(["zoom", "enabled"]) { true },
-					help: "When on, holding Control while scrolling sends Cmd+Plus or Cmd+Minus to the front app, so it zooms. When off, Control + scroll reaches apps unchanged.",
-					caption: "Zoom the front app with Control + scroll")
-			}
-			Section("Sensitivity") {
+		PaneScroll {
+			DVSection("Sensitivity") {
 				DVDoubleStepper("Points per step",
 					value: config.doubleBinding(["zoom", "pointsPerStep"], defaults.pointsPerStep,
 						in: ZoomConfig.pointsPerStepRange),
@@ -41,7 +37,7 @@ struct ZoomView: View {
 					help: "After this long without scrolling, partial trackpad movement is forgotten, so a later small scroll does not zoom. 50 to 5000 ms; default 200.",
 					caption: "Forget partial scrolling after a pause")
 			}
-			Section("Direction") {
+			DVSection("Direction") {
 				DVPicker("Direction mode",
 					selection: config.stringBinding(["zoom", "directionMode"], defaults.directionMode),
 					options: [
@@ -55,7 +51,7 @@ struct ZoomView: View {
 					help: "Swaps zoom in and zoom out, on top of the direction mode.",
 					caption: "Swap zoom in and zoom out")
 			}
-			Section {
+			DVSection("Excluded Apps", footer: "Matched by bundle identifier against the front app.") {
 				let ids = config.excludedBundleIDs
 				if ids.isEmpty {
 					Hint("No app is excluded: Control + scroll zooms everywhere.")
@@ -80,15 +76,10 @@ struct ZoomView: View {
 					}
 				}
 				if let error = state.pickerError {
-					Text(error).font(.caption).foregroundStyle(.red)
+					Text(error).font(.caption).foregroundStyle(theme.danger)
 				}
-			} header: {
-				Text("Excluded Apps")
-			} footer: {
-				Hint("Matched by bundle identifier against the front app.")
 			}
 		}
-		.formStyle(.grouped)
 	}
 
 	private func addApp(to ids: [String]) {
@@ -116,6 +107,7 @@ private final class ZoomViewState: ObservableObject {
 private struct ExcludedAppRow: View {
 	let bundleID: String
 	let remove: () -> Void
+	@Environment(\.theme) private var theme
 
 	var body: some View {
 		let url = AppLookup.url(bundleID: bundleID)
@@ -124,7 +116,7 @@ private struct ExcludedAppRow: View {
 				.resizable()
 				.frame(width: 28, height: 28)
 			VStack(alignment: .leading, spacing: 1) {
-				Text(url.map(AppLookup.name) ?? bundleID)
+				Text(url.map(AppLookup.name) ?? bundleID).foregroundStyle(theme.primaryText)
 				Hint(url == nil ? "\(bundleID) - not installed" : bundleID)
 			}
 			Spacer(minLength: 8)

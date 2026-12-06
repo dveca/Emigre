@@ -5,11 +5,13 @@ public struct AppConfig {
 	public var zoom = ZoomConfig()
 	public var hotkeys = HotkeyConfig()
 	public var finder = FinderConfig()
+	// Only DVDaemon.app draws with it.
+	public var theme = ThemeConfig()
 
 	public init() {}
 
 	public var summary: String {
-		"zoom: \(zoom.summary)\nhotkeys: \(hotkeys.summary)\nfinder: \(finder.summary)"
+		"zoom: \(zoom.summary)\nhotkeys: \(hotkeys.summary)\nfinder: \(finder.summary)\ntheme: \(theme.summary)"
 	}
 }
 
@@ -28,7 +30,7 @@ public func parseConfig(_ data: Data) throws -> (config: AppConfig, warnings: [S
 	}
 	var config = AppConfig()
 	var warnings: [String] = []
-	warnUnknownKeys(root, known: ["version", "zoom", "hotkeys", "finder"], in: "", &warnings)
+	warnUnknownKeys(root, known: ["version", "zoom", "hotkeys", "finder", "theme"], in: "", &warnings)
 	if let version = root["version"], (version as? NSNumber)?.doubleValue != 1 {
 		throw ConfigError(reason: "version must be 1")
 	}
@@ -40,6 +42,9 @@ public func parseConfig(_ data: Data) throws -> (config: AppConfig, warnings: [S
 	}
 	if let object = try section(root, "finder") {
 		config.finder = try FinderConfig.parse(object, &warnings)
+	}
+	if let value = root["theme"], !(value is NSNull) {
+		config.theme = ThemeConfig.parse(value, &warnings)
 	}
 	return (config, warnings)
 }

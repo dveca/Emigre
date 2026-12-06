@@ -25,7 +25,8 @@ Needs macOS 14 or later and the Command Line Tools.
 
 Then open DVDaemon.app. Its Status pane shows each permission with a button that
 opens the right System Settings pane. Enable `/usr/local/bin/dvdaemon` under
-Accessibility and Input Monitoring, then click Restart. After a rebuild, remove and
+Privacy & Security > **Device Control and Data Access** (called Accessibility before
+macOS 27) and **Input Monitoring**, then click Restart. After a rebuild, remove and
 re-add both entries (see "Permissions and limits").
 
 `./install.sh` replaces the 1.0 host app `/Applications/DVDaemonFinder.app`: it
@@ -43,16 +44,21 @@ The agent restarts after a failure, not after a clean exit.
 
 - **Status**: master On/Off switch (`launchctl enable` + `bootstrap` / `disable` +
 	`bootout`; nothing is uninstalled and permissions are kept), Restart
-	(`launchctl kickstart -k`), Uninstall..., and live checks for Accessibility, Input
-	Monitoring, the Finder extension, the event tap and the config file. dvdaemon reports
+	(`launchctl kickstart -k`), Uninstall..., and live checks for Device Control and Data
+	Access, Input Monitoring, the Finder extension, the event tap and the config file. dvdaemon reports
 	its own permissions over the `com.dveca.dvdaemon.control` XPC service, which accepts
 	only the installed app.
-- **Scroll Zoom**, **Hotkeys**, **Finder Menu**: editors for `config.json`. Every
-	control has a tooltip and a hint. Hotkeys are recorded by pressing them; dvdaemon
-	pauses its own hotkeys while you record (at most 60 seconds).
+- **Scroll Zoom**, **Hotkeys**, **Finder Menu**: editors for `config.json`. Each has its
+	own on/off switch at the top (`zoom.enabled`, `hotkeys.enabled`, `finder.enabled`);
+	while it is off, the settings below stay visible but dimmed. Every control has a
+	tooltip and a hint. Hotkeys are recorded by pressing them; dvdaemon pauses its own
+	hotkeys while you record (at most 60 seconds).
+- **Appearance**: the color theme (see "Theme").
 - **Diagnostics**: open the logs and the config, run `dvdaemon --check-config`.
 
-Edits are saved with Save (Cmd+S) or dropped with Revert. Saving changes only the keys
+Cmd+1 to Cmd+6 switch panes. Edits are saved with File > Save (Cmd+S) or dropped with
+Revert; File > Reload from Disk (Cmd+R) reads the file again (it asks first if you have
+unsaved changes). Saving changes only the keys
 you edited: key order, unknown keys and the layout of the file are kept. The app checks
 the file with dvdaemon's own parser first, refuses duplicate shortcuts, and then shows
 whether dvdaemon applied it. If another program changed the file meanwhile, it asks
@@ -63,7 +69,8 @@ which version to keep.
 `~/.config/dvdaemon/config.json`, reloaded within a second of a save. Invalid files are
 rejected as a whole and the previous settings stay. Check with `dvdaemon --check-config`.
 
-`zoom.enabled` turns scroll zoom on or off. Each hotkey has `enabled`, `keyCode`, and
+`zoom.enabled` turns scroll zoom on or off; `hotkeys.enabled` (default true) turns
+every hotkey off at once without changing them. Each hotkey has `enabled`, `keyCode`, and
 `modifiers` (`control`, `option`, `command`, `shift`). A hotkey entry that is written
 out without `enabled` is on; a built-in hotkey that is not in the file keeps its default.
 
@@ -88,11 +95,15 @@ and logged. Restarting the agent may stop commands that are still running.
 The sandboxed Finder Sync extension lives in `DVDaemon.app/Contents/PlugIns`. It sends
 actions to the dvdaemon agent over XPC; launchd starts the agent if needed.
 
-- **New File**: txt, md, rtf, sh, lua, swift, empty zip, and every regular file in
-	`~/.config/dvdaemon/templates/` (for example .docx or .xlsx; 50 MB at most). The app
-	can add templates and create a blank Word (.docx) template.
-- **Open Here**: Terminal, Visual Studio Code, Xcode (installed ones only), plus your own apps.
-- **Copy Path**: plain, shell-escaped, or a `cd` command.
+- **New File**: txt, md, rtf, sh, lua, swift, Word Document (.docx, only while Microsoft
+	Word is installed), and every regular file in `~/.config/dvdaemon/templates/` (for
+	example .xlsx; 50 MB at most). An empty .zip is available too, but only when `"zip"`
+	is listed in `types`. The app can add templates and create a blank Word template.
+- **Open Here**: Terminal, Visual Studio Code, Xcode (installed ones only), plus your own
+	apps. Hidden when you right-click inside `~/Desktop`, unless `showOnDesktop` is true.
+- **Copy Path**: copies the folder's path. A path with spaces or shell characters
+	(`$ ! & * ( ) [ ] { } | ; < > ? # ~ ^ = %`, quotes, backslash) is wrapped in single
+	quotes, so it pastes into Terminal as is.
 - **Paste Clipboard as File**: a timestamped .png or .txt.
 - **Paste as Symlink / Alias** (when files are copied) and **New Link**.
 - **Toggle Hidden Files**: sends Finder its own Cmd+Shift+. shortcut.
@@ -102,10 +113,10 @@ The optional `finder` section of the config (all keys optional):
 ```json
 "finder": {
 	"enabled": true,
-	"newFile": { "enabled": true, "types": ["txt", "md", "rtf", "sh", "lua", "swift", "zip"],
+	"newFile": { "enabled": true, "types": ["txt", "md", "rtf", "sh", "lua", "swift", "docx"],
 		"renameAfterCreate": true, "executableScripts": true },
 	"openHere": { "enabled": true, "terminalBundleID": "com.apple.Terminal",
-		"apps": ["terminal", "vscode", "xcode"] },
+		"apps": ["terminal", "vscode", "xcode"], "showOnDesktop": false },
 	"copyPath": true, "pasteAsFile": true, "links": true, "toggleHiddenFiles": true
 }
 ```
@@ -143,7 +154,8 @@ front. To turn one on, add it under `hotkeys` (or use the Hotkeys pane):
 
 ### Permissions and limits
 
-- Accessibility is needed for the event tap, to start renaming and to toggle hidden files.
+- Device Control and Data Access (Privacy & Security; called Accessibility before
+	macOS 27) is needed for the event tap, to start renaming and to toggle hidden files.
 - macOS may ask once to let dvdaemon use Desktop, Documents, Downloads or other
 	volumes, and (for hotkeys) to control Finder.
 - With ad-hoc signing these grants reset on every rebuild. With a certificate:
@@ -161,6 +173,27 @@ dvdaemon re-enables its event tap at once when macOS disables it (timeout or use
 input), checks it after sleep, screen wake and a switch back to your login session, and
 every 10 seconds. A tap that cannot be recovered makes it exit, and launchd starts a
 fresh process.
+
+## Theme
+
+DVDaemon.app is dark by default. The optional `theme` section picks a preset and may
+override any of nine colors (`#RRGGBB` or `#RRGGBBAA`). dvdaemon ignores it, and a bad
+value only produces a warning:
+
+```json
+"theme": {
+	"preset": "VS Code Dark",
+	"windowBackground": "#1E1E1E", "sidebarBackground": "#252526", "cardBackground": "#2D2D30",
+	"cardBorder": "#3C3C3C", "primaryText": "#CCCCCC", "secondaryText": "#9D9D9D",
+	"accentColor": "#007ACC", "successColor": "#89D185", "warningColor": "#CCA700"
+}
+```
+
+Presets: `VS Code Dark` (the default when the section is missing), `One Dark`,
+`Solarized Dark`, `macOS Light`, and `System`, which follows the macOS light or dark
+appearance. Choosing a named preset in the Appearance pane writes all nine colors so
+each can be changed; System writes only the name. A color that is not written out
+comes from the preset.
 
 ## Development
 

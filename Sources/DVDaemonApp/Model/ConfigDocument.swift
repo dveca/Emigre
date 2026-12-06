@@ -64,6 +64,8 @@ final class ConfigDocument: ObservableObject {
 	@Published private(set) var validation = Validation()
 	@Published private(set) var saveError: String?
 	@Published var applyState: ApplyState = .none
+	// Follows the unsaved document, so a theme change shows at once.
+	@Published private(set) var theme = Theme.standard
 	private var diskSignature: FileSignature?
 
 	var isDirty: Bool {
@@ -231,6 +233,10 @@ final class ConfigDocument: ObservableObject {
 		var seen = Set<String>()
 		result.errors = result.errors.filter { seen.insert($0).inserted }
 		validation = result
+		let next = Theme(themeConfig)
+		if next != theme {
+			theme = next
+		}
 	}
 
 	func conflict(for key: HotkeyValue) -> String? {
@@ -466,13 +472,13 @@ final class ConfigDocument: ObservableObject {
 	}
 
 	var newFileTypes: [NewFileType] {
-		guard let names = root[["finder", "newFile", "types"]]?.stringArray else { return NewFileType.allCases }
+		guard let names = root[["finder", "newFile", "types"]]?.stringArray else { return NewFileType.defaultTypes }
 		return names.compactMap(NewFileType.init(rawValue:))
 	}
 
 	func setNewFileTypes(_ types: [NewFileType]) {
 		setArray(["finder", "newFile", "types"], types.map { .string($0.rawValue) },
-			defaultValue: NewFileType.allCases.map { .string($0.rawValue) })
+			defaultValue: NewFileType.defaultTypes.map { .string($0.rawValue) })
 	}
 
 	private let appsPath: JSONPath = ["finder", "openHere", "apps"]
@@ -484,5 +490,65 @@ final class ConfigDocument: ObservableObject {
 
 	func setOpenApps(_ nodes: [JSONNode]) {
 		setArray(appsPath, nodes, defaultValue: OpenApp.allCases.map { .string($0.rawValue) })
+	}
+
+	// MARK: Theme
+
+	private let themePath: JSONPath = ["theme"]
+
+	// The theme section as DVDaemon.app reads it (the same rules as ThemeConfig.parse).
+	var themeConfig: ThemeConfig {
+		var config = ThemeConfig()
+		guard let node = root[themePath], node.members != nil else { return config }
+		if let name = node[["preset"]]?.stringValue, ThemeConfig.presetNames.contains(name) {
+			config.preset = name
+		}
+		for key in ThemeConfig.tokenKeys {
+			if let text = node[[.key(key)]]?.stringValue, let hex = ThemeConfig.normalizedHex(text) {
+				config.tokens[key] = hex
+			}
+		}
+		return config
+	}
+
+	var themePreset: String {
+		themeConfig.preset
+	}
+
+	// Writes the preset and its colors. Picking the default again in a file
+	// that had no theme section leaves the file without one.
+	func selectThemePreset(_ name: String) {
+		if name == ThemeConfig.defaultPreset && saved[themePath] == nil {
+			root[themePath] = nil
+			return
+		}
+		let node = ThemeConfig.node(selecting: name, in: root[themePath])
+		if root[themePath] != node {
+			root[themePath] = node
+		}
+	}
+
+	// The color drawn for key: the file's value, the preset's, or the system's.
+	func themeHex(_ key: String) -> String {
+		themeConfig.value(key) ?? Theme.systemHex(key)
+	}
+
+	func themeHexBinding(_ key: String) -> Binding<String> {
+		Binding(
+			get: { self.themeHex(key) },
+			set: { value in
+				guard let hex = ThemeConfig.normalizedHex(value), hex != self.themeHex(key) else { return }
+				if self.root[self.themePath]?.members == nil {
+					self.root[self.themePath] = ThemeConfig.node(selecting: self.themePreset, in: nil)
+				}
+				self.write(self.themePath + [.key(key)], .string(hex))
+			})
+	}
+
+	// Tokens whose value differs from the preset's.
+	var customizedThemeKeys: [String] {
+		let config = themeConfig
+		let preset = ThemeConfig.presetTokens(config.preset)
+		return ThemeConfig.tokenKeys.filter { config.tokens[$0] != nil && config.tokens[$0] != preset[$0] }
 	}
 }

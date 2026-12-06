@@ -3,7 +3,7 @@ import DVDaemonShared
 import SwiftUI
 
 enum Pane: String, CaseIterable, Identifiable {
-	case status, zoom, hotkeys, finder, diagnostics
+	case status, zoom, hotkeys, finder, appearance, diagnostics
 
 	var id: String { rawValue }
 
@@ -13,6 +13,7 @@ enum Pane: String, CaseIterable, Identifiable {
 		case .zoom: return "Scroll Zoom"
 		case .hotkeys: return "Hotkeys"
 		case .finder: return "Finder Menu"
+		case .appearance: return "Appearance"
 		case .diagnostics: return "Diagnostics"
 		}
 	}
@@ -23,6 +24,7 @@ enum Pane: String, CaseIterable, Identifiable {
 		case .zoom: return "plus.magnifyingglass"
 		case .hotkeys: return "command.square"
 		case .finder: return "contextualmenu.and.cursorarrow"
+		case .appearance: return "paintpalette"
 		case .diagnostics: return "stethoscope"
 		}
 	}
@@ -33,6 +35,7 @@ enum Pane: String, CaseIterable, Identifiable {
 		case .zoom: return "Control + scroll"
 		case .hotkeys: return "Global shortcuts"
 		case .finder: return "Right-click items"
+		case .appearance: return "Theme and colors"
 		case .diagnostics: return "Logs and config file"
 		}
 	}
@@ -43,7 +46,51 @@ enum Pane: String, CaseIterable, Identifiable {
 		case .zoom: return "Settings for zooming with Control + scroll wheel or trackpad."
 		case .hotkeys: return "Built-in and custom global keyboard shortcuts."
 		case .finder: return "What appears when you right-click empty space in a Finder window."
+		case .appearance: return "The color theme of this window, saved in config.json."
 		case .diagnostics: return "Open the logs and the config file, and validate the config."
+		}
+	}
+
+	// Cmd+1 to Cmd+6, in sidebar order.
+	var shortcut: KeyboardShortcut {
+		let index = Pane.allCases.firstIndex(of: self)! + 1
+		return KeyboardShortcut(KeyEquivalent(Character(String(index))), modifiers: .command)
+	}
+
+	// The config key behind the pane's own on/off switch, if it has one.
+	var switchPath: JSONPath? {
+		switch self {
+		case .zoom: return ["zoom", "enabled"]
+		case .hotkeys: return ["hotkeys", "enabled"]
+		case .finder: return ["finder", "enabled"]
+		case .status, .appearance, .diagnostics: return nil
+		}
+	}
+
+	var switchTitle: String {
+		switch self {
+		case .zoom: return "Control + Scroll Zoom"
+		case .hotkeys: return "Hotkeys"
+		case .finder: return "Finder Context Menu"
+		default: return ""
+		}
+	}
+
+	var switchHelp: String {
+		switch self {
+		case .zoom: return "When on, holding Control while scrolling sends Cmd+Plus or Cmd+Minus to the front app, so it zooms. When off, Control + scroll reaches apps unchanged. Written as zoom.enabled."
+		case .hotkeys: return "Turns every hotkey below on or off at once; each keeps its own setting. When off, all their keys reach apps normally. Written as hotkeys.enabled."
+		case .finder: return "Turns all DVDaemon items in the Finder menu on or off. The menu appears when you right-click empty space in a Finder window. Written as finder.enabled."
+		default: return ""
+		}
+	}
+
+	var switchCaption: String {
+		switch self {
+		case .zoom: return "Zoom the front app with Control + scroll"
+		case .hotkeys: return "All built-in and custom hotkeys"
+		case .finder: return "Every item below; applies on the next right-click"
+		default: return ""
 		}
 	}
 }
@@ -53,26 +100,41 @@ struct RootView: View {
 	@EnvironmentObject private var config: ConfigDocument
 	@Environment(\.openWindow) private var openWindow
 
+	private var pane: Pane {
+		model.pane ?? .status
+	}
+
+	private var paneOn: Bool {
+		guard let path = pane.switchPath else { return true }
+		return config.bool(path, true)
+	}
+
 	var body: some View {
-		NavigationSplitView {
-			List(Pane.allCases, selection: $model.pane) { item in
-				DVSidebarItem(item.title, systemImage: item.systemImage, help: item.help, caption: item.caption)
-					.tag(item)
-			}
-			.navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 280)
-		} detail: {
+		let theme = config.theme
+		HStack(spacing: 0) {
+			Sidebar()
+			Rectangle().fill(theme.cardBorder).frame(width: 1)
 			VStack(spacing: 0) {
 				StatusHeader()
-				Divider()
+				DVDivider()
+				PaneHeader(pane: pane)
+				DVDivider()
 				ConfigBanners()
 				detail
+					.environment(\.paneEnabled, paneOn)
+					.frame(maxWidth: .infinity, maxHeight: .infinity)
 				if config.canEdit && (config.isDirty || config.fileMissing || config.applyState != .none) {
-					Divider()
+					DVDivider()
 					SaveBar()
 				}
 			}
-			.navigationTitle(model.pane?.title ?? "DVDaemon")
+			.background(theme.window)
 		}
+		.environment(\.theme, theme)
+		.tint(theme.accent)
+		.background(WindowStyler(theme: theme))
+		.toolbar(removing: .sidebarToggle)
+		.navigationTitle("DVDaemon")
 		.onAppear {
 			model.reopenWindow = { openWindow(id: "main") }
 			model.refreshAll()
@@ -84,13 +146,111 @@ struct RootView: View {
 
 	@ViewBuilder
 	private var detail: some View {
-		switch model.pane ?? .status {
+		switch pane {
 		case .status: StatusView()
 		case .zoom: ZoomView()
 		case .hotkeys: HotkeysView()
 		case .finder: FinderMenuView()
+		case .appearance: AppearanceView()
 		case .diagnostics: DiagnosticsView()
 		}
+	}
+}
+
+// The pane list: a fixed column that always starts below the titlebar.
+private struct Sidebar: View {
+	@EnvironmentObject private var model: AppModel
+	@Environment(\.theme) private var theme
+
+	var body: some View {
+		VStack(alignment: .leading, spacing: 4) {
+			ForEach(Pane.allCases) { item in
+				DVSidebarButton(item.title, systemImage: item.systemImage, selected: (model.pane ?? .status) == item,
+					shortcut: item.shortcut,
+					help: item.help + " (Cmd+\(Pane.allCases.firstIndex(of: item)! + 1))",
+					caption: item.caption) {
+					model.pane = item
+				}
+			}
+			Spacer(minLength: 12)
+			Text("DVDaemon \(dvdaemonVersion)")
+				.font(.caption)
+				.foregroundStyle(theme.secondaryText)
+				.padding(.leading, 12)
+		}
+		.padding(10)
+		.frame(width: 220)
+		.frame(maxHeight: .infinity, alignment: .top)
+		.background(theme.sidebar)
+	}
+}
+
+// The pane's title and, for the editors, its own on/off switch. It sits above
+// the scrolling content, so it is never clipped and never dimmed.
+private struct PaneHeader: View {
+	let pane: Pane
+	@EnvironmentObject private var config: ConfigDocument
+	@Environment(\.theme) private var theme
+
+	var body: some View {
+		HStack(alignment: .center, spacing: 16) {
+			Image(systemName: pane.systemImage)
+				.font(.system(size: 22, weight: .medium))
+				.foregroundStyle(theme.accent)
+				.frame(width: 30)
+			VStack(alignment: .leading, spacing: 2) {
+				Text(pane.title).font(.title2.weight(.semibold)).foregroundStyle(theme.primaryText)
+				Hint(pane.help)
+			}
+			Spacer(minLength: 12)
+			if let path = pane.switchPath {
+				DVToggle(pane.switchTitle, isOn: config.boolBinding(path) { true },
+					help: pane.switchHelp, caption: pane.switchCaption)
+					.frame(maxWidth: 340)
+					.disabled(!config.canEdit)
+			}
+		}
+		.padding(.horizontal, 24)
+		.padding(.vertical, 12)
+		.background(theme.window)
+	}
+}
+
+// Window chrome that SwiftUI does not reach: the titlebar takes the theme's
+// canvas color, content never slides under it, and the window (and its sheets
+// and alerts) uses the theme's light or dark appearance.
+private struct WindowStyler: NSViewRepresentable {
+	let theme: Theme
+
+	func makeNSView(context: Context) -> StylerView {
+		StylerView()
+	}
+
+	func updateNSView(_ view: StylerView, context: Context) {
+		view.color = theme.windowNSColor
+		view.appearanceName = theme.scheme.map { $0 == .dark ? .darkAqua : .aqua }
+		view.apply()
+	}
+}
+
+private final class StylerView: NSView {
+	var color: NSColor = .windowBackgroundColor
+	var appearanceName: NSAppearance.Name?
+
+	override func viewDidMoveToWindow() {
+		super.viewDidMoveToWindow()
+		apply()
+	}
+
+	func apply() {
+		let appearance = appearanceName.flatMap(NSAppearance.init(named:))
+		NSApp.appearance = appearance
+		guard let window = window else { return }
+		window.styleMask.remove(.fullSizeContentView)
+		window.titlebarAppearsTransparent = true
+		window.titleVisibility = .visible
+		window.appearance = appearance
+		window.backgroundColor = color
 	}
 }
 
@@ -99,6 +259,7 @@ struct StatusHeader: View {
 	@EnvironmentObject private var model: AppModel
 	@EnvironmentObject private var daemon: DaemonController
 	@EnvironmentObject private var health: HealthMonitor
+	@Environment(\.theme) private var theme
 
 	private var badge: Badge {
 		switch daemon.state {
@@ -114,7 +275,7 @@ struct StatusHeader: View {
 		HStack(alignment: .center, spacing: 16) {
 			BadgeView(badge: badge)
 			VStack(alignment: .leading, spacing: 2) {
-				Text("DVDaemon is \(daemon.state.title.lowercased())").font(.headline)
+				Text("DVDaemon is \(daemon.state.title.lowercased())").font(.headline).foregroundStyle(theme.primaryText)
 				Hint(daemon.busy ?? daemon.state.detail)
 			}
 			Spacer(minLength: 8)
@@ -139,8 +300,9 @@ struct StatusHeader: View {
 				model.refreshAll()
 			}
 		}
-		.padding(.horizontal, 16)
+		.padding(.horizontal, 24)
 		.padding(.vertical, 10)
+		.background(theme.sidebar)
 	}
 }
 
@@ -185,7 +347,7 @@ struct ConfigBanners: View {
 					detail: "\(configPath) does not exist. The defaults are shown; Save creates the file.")
 			}
 		}
-		.padding(.horizontal, 16)
+		.padding(.horizontal, 24)
 		.padding(.top, config.loadError != nil || config.externalChange || config.fileMissing ? 10 : 0)
 	}
 }
@@ -194,6 +356,7 @@ struct ConfigBanners: View {
 struct SaveBar: View {
 	@EnvironmentObject private var model: AppModel
 	@EnvironmentObject private var config: ConfigDocument
+	@Environment(\.theme) private var theme
 
 	private var status: (badge: Badge, text: String) {
 		if let error = config.saveError {
@@ -223,6 +386,7 @@ struct SaveBar: View {
 			BadgeView(badge: status.badge)
 			Text(status.text)
 				.font(.callout)
+				.foregroundStyle(theme.primaryText)
 				.lineLimit(3)
 				.help(config.validation.errors.joined(separator: "\n"))
 			Spacer(minLength: 8)
@@ -235,7 +399,6 @@ struct SaveBar: View {
 			}
 			if config.isDirty || config.fileMissing {
 				DVButton("Save", systemImage: "square.and.arrow.down", prominent: true,
-					shortcut: KeyboardShortcut("s", modifiers: .command),
 					help: "Writes config.json (Cmd+S). Only the settings you changed are touched; unknown keys and the layout of the file are kept.",
 					caption: "Cmd+S") {
 					model.save()
@@ -243,8 +406,8 @@ struct SaveBar: View {
 				.disabled(!config.canSave)
 			}
 		}
-		.padding(.horizontal, 16)
+		.padding(.horizontal, 24)
 		.padding(.vertical, 8)
-		.background(.bar)
+		.background(theme.sidebar)
 	}
 }

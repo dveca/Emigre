@@ -9,7 +9,8 @@ enum MenuCommand {
 
 extension DVFinderSync {
 	// Finder does not show separators from extensions, so there are none.
-	func buildMenu() -> NSMenu {
+	// folder is the folder that was right-clicked.
+	func buildMenu(for folder: URL) -> NSMenu {
 		commands = []
 		let menu = NSMenu(title: "")
 		guard config.enabled else { return menu }
@@ -17,7 +18,8 @@ extension DVFinderSync {
 		let hasFiles = types.contains(.fileURL)
 
 		if config.newFileEnabled {
-			var items = config.newFileTypes.map {
+			// Word Document only while Word is installed.
+			var items = config.newFileTypes.filter { $0.isAvailable }.map {
 				item($0.title, send(.newFile, type: $0))
 			}
 			items += templateNames().map {
@@ -25,7 +27,7 @@ extension DVFinderSync {
 			}
 			addSubmenu("New File", items, to: menu)
 		}
-		if config.openHereEnabled {
+		if config.openHereEnabled && (config.openHereShowOnDesktop || !isDesktop(folder)) {
 			// Apps that are not installed are left out.
 			let items = config.openApps.compactMap { entry -> NSMenuItem? in
 				switch entry {
@@ -45,11 +47,8 @@ extension DVFinderSync {
 			addSubmenu("Open Here", items, to: menu)
 		}
 		if config.copyPath {
-			addSubmenu("Copy Path", [
-				item("POSIX Path", .copy { $0 }),
-				item("Shell-Escaped Path", .copy(shellQuoted)),
-				item("cd Command", .copy(cdCommand))
-			], to: menu)
+			// The plain path, or single-quoted when it has spaces or shell characters.
+			menu.addItem(item("Copy Path", .copy(copyablePath)))
 		}
 		// Only the types are checked here; dvdaemon reads the data.
 		if config.pasteAsFile && !hasFiles && types.contains(where: { [.png, .tiff, .string].contains($0) }) {
@@ -69,6 +68,11 @@ extension DVFinderSync {
 			menu.addItem(item("Toggle Hidden Files", send(.toggleHiddenFiles)))
 		}
 		return menu
+	}
+
+	private func isDesktop(_ folder: URL) -> Bool {
+		let desktop = URL(fileURLWithPath: realHomeDirectory() + "/Desktop").resolvingSymlinksInPath()
+		return folder.resolvingSymlinksInPath().standardizedFileURL.path == desktop.standardizedFileURL.path
 	}
 
 	private func send(_ action: FinderAction, type: NewFileType? = nil, template: String? = nil,

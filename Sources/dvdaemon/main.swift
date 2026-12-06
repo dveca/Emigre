@@ -94,7 +94,7 @@ let bridge = interactive ? nil : FinderBridgeListener(actions: finderActions)
 bridge?.start()
 
 // DVDaemon.app reads this: only dvdaemon can tell whether its own binary holds
-// the Accessibility and Input Monitoring grants.
+// the Device Control and Data Access (formerly Accessibility) and Input Monitoring grants.
 func currentStatus() -> DaemonStatus {
 	DaemonStatus(version: dvdaemonVersion, pid: getpid(), startedAt: startedAt,
 		accessibility: AXIsProcessTrusted(), inputMonitoring: CGPreflightListenEventAccess(),
@@ -111,9 +111,9 @@ let wakeMonitor = WakeMonitor { router.verifyTap($0) }
 var retryTimer: DispatchSourceTimer?
 var problem: String?
 if !trusted {
-	problem = "Accessibility permission is missing (System Settings > Privacy & Security)"
+	problem = "Device Control and Data Access permission is missing (System Settings > Privacy & Security)"
 } else if !router.start() {
-	problem = "cannot create the event tap; enable Accessibility and Input Monitoring"
+	problem = "cannot create the event tap; enable Device Control and Data Access and Input Monitoring"
 }
 if let problem = problem {
 	if interactive {
@@ -121,7 +121,7 @@ if let problem = problem {
 		exit(1)
 	}
 	log("\(problem); serving Finder requests only")
-	// Without Accessibility, wait for the grant. Otherwise retry later.
+	// Without Device Control and Data Access, wait for the grant. Otherwise retry later.
 	let timer = DispatchSource.makeTimerSource(queue: .main)
 	timer.schedule(deadline: .now() + (trusted ? 30 : 5), repeating: 5)
 	timer.setEventHandler {

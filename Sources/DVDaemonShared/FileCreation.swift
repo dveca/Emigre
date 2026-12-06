@@ -56,6 +56,8 @@ public func initialContents(_ type: NewFileType) -> Data {
 		return Data("#!/usr/bin/env lua\n\n".utf8)
 	case .swift:
 		return Data("#!/usr/bin/env swift\n\n".utf8)
+	case .docx:
+		return MinimalDocx.data()
 	case .zip:
 		// An end-of-central-directory record is a complete empty archive.
 		return Data([0x50, 0x4B, 0x05, 0x06] + [UInt8](repeating: 0, count: 18))

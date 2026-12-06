@@ -83,6 +83,19 @@ final class AppModel: ObservableObject {
 		config.applyState = .noAnswer
 	}
 
+	// File > Reload from Disk. Asks before throwing away unsaved edits.
+	func reloadFromDisk() {
+		if config.isDirty {
+			let alert = NSAlert()
+			alert.messageText = "Discard your changes and reload config.json?"
+			alert.informativeText = "The settings shown here are replaced with the file as it is on disk now."
+			alert.addButton(withTitle: "Reload")
+			alert.addButton(withTitle: "Cancel")
+			guard alert.runModal() == .alertFirstButtonReturn else { return }
+		}
+		config.load()
+	}
+
 	func confirmUninstall() {
 		let alert = NSAlert()
 		alert.alertStyle = .critical

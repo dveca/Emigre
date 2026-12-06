@@ -18,7 +18,7 @@ struct DVDaemonApp: App {
 				.environmentObject(model.daemon)
 				.environmentObject(model.health)
 				.environmentObject(model.recorder)
-				.frame(minWidth: 860, minHeight: 580)
+				.frame(minWidth: 940, minHeight: 640)
 				.onAppear {
 					delegate.model = model
 				}
@@ -27,6 +27,27 @@ struct DVDaemonApp: App {
 		.commands {
 			// One window only.
 			CommandGroup(replacing: .newItem) {}
+			CommandGroup(after: .saveItem) {
+				FileCommands(model: model, config: model.config)
+			}
+		}
+	}
+}
+
+// File > Save (Cmd+S) and File > Reload from Disk (Cmd+R).
+private struct FileCommands: View {
+	let model: AppModel
+	@ObservedObject var config: ConfigDocument
+
+	var body: some View {
+		DVMenuCommand("Save", shortcut: KeyboardShortcut("s", modifiers: .command),
+			help: "Writes config.json. Only the settings you changed are touched; unknown keys and the layout of the file are kept.") {
+			model.save()
+		}
+		.disabled(!config.canSave)
+		DVMenuCommand("Reload from Disk", shortcut: KeyboardShortcut("r", modifiers: .command),
+			help: "Reads config.json again. Asks first if you have unsaved changes.") {
+			model.reloadFromDisk()
 		}
 	}
 }

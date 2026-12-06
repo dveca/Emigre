@@ -44,11 +44,9 @@ enum TemplateStore {
 		return name
 	}
 
-	// An empty Word document, written by AppKit's own .docx exporter.
+	// An empty Word document: the same minimal file as New File > Word Document.
 	static func createBlankWord() throws -> String {
-		let text = NSAttributedString(string: "")
-		let data = try text.data(from: NSRange(location: 0, length: 0),
-			documentAttributes: [.documentType: NSAttributedString.DocumentType.officeOpenXML])
+		let data = MinimalDocx.data()
 		try ensureFolder()
 		var name = "Word Document.docx"
 		var index = 2

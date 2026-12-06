@@ -39,14 +39,14 @@ final class DVFinderSync: FIFinderSync {
 
 	override func menu(for kind: FIMenuKind) -> NSMenu {
 		guard kind == .contextualMenuForContainer,
-			FIFinderSyncController.default().targetedURL()?.isFileURL == true else {
+			let folder = FIFinderSyncController.default().targetedURL(), folder.isFileURL else {
 			return NSMenu(title: "")
 		}
 		// Keeps the previous settings while the file is invalid or being saved.
 		if let loaded = FinderConfig.load() {
 			config = loaded
 		}
-		return buildMenu()
+		return buildMenu(for: folder)
 	}
 
 	@objc func performCommand(_ sender: NSMenuItem) {

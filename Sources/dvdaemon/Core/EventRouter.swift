@@ -96,12 +96,12 @@ final class EventRouter {
 		log("event tap \(what) (\(reason))")
 	}
 
-	// Re-enables a disabled tap or replaces an invalid one. Without Accessibility,
+	// Re-enables a disabled tap or replaces an invalid one. Without Device Control and Data Access,
 	// or if a new tap cannot be made, exits so launchd starts a fresh process.
 	func verifyTap(_ reason: String) {
 		guard started else { return }
 		if !AXIsProcessTrusted() {
-			log("Accessibility permission was revoked; exiting")
+			log("Device Control and Data Access permission was revoked; exiting")
 			exit(1)
 		}
 		if let tap = tap, CFMachPortIsValid(tap) {
@@ -131,7 +131,7 @@ final class EventRouter {
 		// unless permission was revoked.
 		if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
 			if !AXIsProcessTrusted() {
-				log("Accessibility permission was revoked; exiting")
+				log("Device Control and Data Access permission was revoked; exiting")
 				exit(1)
 			}
 			resetHandlers()

@@ -1,7 +1,16 @@
 import AppKit
 
 public enum NewFileType: String, CaseIterable, Codable {
-	case txt, md, rtf, sh, lua, swift, zip
+	case txt, md, rtf, sh, lua, swift, docx, zip
+
+	// The New File submenu when finder.newFile.types is not written out. zip is
+	// offered only when the file lists it; docx only while Word is installed.
+	public static let defaultTypes: [NewFileType] = [.txt, .md, .rtf, .sh, .lua, .swift, .docx]
+
+	// False for a type whose menu item would be pointless on this Mac.
+	public var isAvailable: Bool {
+		self != .docx || isMicrosoftWordInstalled()
+	}
 
 	public var title: String {
 		switch self {
@@ -11,9 +20,17 @@ public enum NewFileType: String, CaseIterable, Codable {
 		case .sh: return "Shell Script (.sh)"
 		case .lua: return "Lua Script (.lua)"
 		case .swift: return "Swift Script (.swift)"
+		case .docx: return "Word Document (.docx)"
 		case .zip: return "Empty ZIP Archive (.zip)"
 		}
 	}
+}
+
+public let microsoftWordBundleID = "com.microsoft.Word"
+
+public func isMicrosoftWordInstalled() -> Bool {
+	FileManager.default.fileExists(atPath: "/Applications/Microsoft Word.app")
+		|| NSWorkspace.shared.urlForApplication(withBundleIdentifier: microsoftWordBundleID) != nil
 }
 
 // Apps that can open a folder.
@@ -78,12 +95,15 @@ public enum OpenEntry: Equatable {
 public struct FinderConfig {
 	public var enabled = true
 	public var newFileEnabled = true
-	public var newFileTypes = NewFileType.allCases
+	public var newFileTypes = NewFileType.defaultTypes
 	public var renameAfterCreate = true
 	public var executableScripts = true
 	public var openHereEnabled = true
 	public var terminalBundleID = "com.apple.Terminal"
 	public var openApps = OpenApp.allCases.map(OpenEntry.builtin)
+	// Open Here on a right-click inside ~/Desktop. Off: the Desktop is rarely
+	// where a terminal or an editor should start.
+	public var openHereShowOnDesktop = false
 	public var copyPath = true
 	public var pasteAsFile = true
 	// The default for pasteLinks and newLink when they are not written out.
@@ -100,8 +120,8 @@ public struct FinderConfig {
 	public static let fileDefaults = """
 		"finder": {
 			"enabled": true,
-			"newFile": { "enabled": true, "types": ["txt", "md", "rtf", "sh", "lua", "swift", "zip"], "renameAfterCreate": true, "executableScripts": true },
-			"openHere": { "enabled": true, "terminalBundleID": "com.apple.Terminal", "apps": ["terminal", "vscode", "xcode"] },
+			"newFile": { "enabled": true, "types": ["txt", "md", "rtf", "sh", "lua", "swift", "docx"], "renameAfterCreate": true, "executableScripts": true },
+			"openHere": { "enabled": true, "terminalBundleID": "com.apple.Terminal", "apps": ["terminal", "vscode", "xcode"], "showOnDesktop": false },
 			"copyPath": true,
 			"pasteAsFile": true,
 			"links": true,
@@ -113,6 +133,7 @@ public struct FinderConfig {
 		"enabled=\(enabled) newFile=\(newFileEnabled ? newFileTypes.map { $0.rawValue }.joined(separator: ",") : "off")"
 			+ " renameAfterCreate=\(renameAfterCreate) executableScripts=\(executableScripts)"
 			+ " openHere=\(openHereEnabled ? openApps.map { $0.summary }.joined(separator: ", ") : "off")"
+			+ " showOnDesktop=\(openHereShowOnDesktop)"
 			+ " terminal=\(terminalBundleID) copyPath=\(copyPath) pasteAsFile=\(pasteAsFile)"
 			+ " pasteLinks=\(pasteLinks) newLink=\(newLink) toggleHiddenFiles=\(toggleHiddenFiles)"
 	}
@@ -142,6 +163,7 @@ public struct FinderConfig {
 			var enabled: Bool?
 			var terminalBundleID: String?
 			var apps: [Entry]?
+			var showOnDesktop: Bool?
 		}
 		var enabled: Bool?
 		var newFile: NewFile?
@@ -171,7 +193,7 @@ public struct FinderConfig {
 				in: "finder.newFile.", &warnings)
 		}
 		if let nested = object["openHere"] as? [String: Any] {
-			warnUnknownKeys(nested, known: ["enabled", "terminalBundleID", "apps"], in: "finder.openHere.", &warnings)
+			warnUnknownKeys(nested, known: ["enabled", "terminalBundleID", "apps", "showOnDesktop"], in: "finder.openHere.", &warnings)
 		}
 		let raw = try decodeSection(Raw.self, object, "finder")
 		var config = FinderConfig()
@@ -184,6 +206,7 @@ public struct FinderConfig {
 		config.executableScripts = raw.newFile?.executableScripts ?? config.executableScripts
 		config.openHereEnabled = raw.openHere?.enabled ?? config.openHereEnabled
 		config.terminalBundleID = raw.openHere?.terminalBundleID ?? config.terminalBundleID
+		config.openHereShowOnDesktop = raw.openHere?.showOnDesktop ?? config.openHereShowOnDesktop
 		if let apps = raw.openHere?.apps {
 			config.openApps = try apps.map { entry in
 				switch entry {

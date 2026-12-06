@@ -5,31 +5,28 @@ struct HotkeysView: View {
 	@EnvironmentObject private var config: ConfigDocument
 
 	var body: some View {
-		Form {
-			Section {
-				Hint("A hotkey's keys are swallowed globally while it is on. Shortcuts need Control, Option or Command. While you record one, dvdaemon pauses its hotkeys so the keys reach this window.")
-			}
-			Section("Built-in Hotkeys") {
-				ForEach(HotkeyAction.allCases, id: \.self) { action in
+		PaneScroll {
+			Hint("A hotkey's keys are swallowed globally while it is on. Shortcuts need Control, Option or Command. While you record one, dvdaemon pauses its hotkeys so the keys reach this window.")
+			DVSection("Built-in Hotkeys") {
+				ForEach(Array(HotkeyAction.allCases.enumerated()), id: \.element) { index, action in
+					if index > 0 {
+						DVDivider()
+					}
 					BuiltinHotkeyRow(action: action)
 				}
 			}
 			ForEach(0..<config.customCount, id: \.self) { index in
 				CustomHotkeySection(index: index, count: config.customCount)
 			}
-			Section {
+			DVSection("Custom Command Hotkeys",
+				footer: "Commands run with /bin/zsh -c from your home folder, with the LaunchAgent's limited PATH: use full paths for Homebrew tools (/opt/homebrew/bin/...).") {
 				DVButton("Add Custom Hotkey", systemImage: "plus",
 					help: "Adds a hotkey that runs a shell command. It gets a free Ctrl+Opt+Cmd letter; record your own shortcut and enter the command.",
 					caption: "Run a shell command from anywhere") {
 					config.addCustom()
 				}
-			} header: {
-				Text("Custom Command Hotkeys")
-			} footer: {
-				Hint("Commands run with /bin/zsh -c from your home folder, with the LaunchAgent's limited PATH: use full paths for Homebrew tools (/opt/homebrew/bin/...).")
 			}
 		}
-		.formStyle(.grouped)
 	}
 }
 
@@ -76,7 +73,7 @@ private struct CustomHotkeySection: View {
 
 	var body: some View {
 		let value = config.custom(index)
-		Section(value.name.isEmpty ? "Custom Hotkey \(index + 1)" : value.name) {
+		DVSection(value.name.isEmpty ? "Custom Hotkey \(index + 1)" : value.name) {
 			DVTextField("Name", text: Binding(get: { value.name }, set: { text in update { $0.name = text } }),
 				prompt: "New Terminal Window",
 				help: "A name for this hotkey, used in the log and in conflict messages.",

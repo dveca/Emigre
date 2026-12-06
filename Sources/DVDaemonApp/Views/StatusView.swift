@@ -4,7 +4,9 @@ import FinderSync
 import SwiftUI
 
 enum SettingsPane {
-	static let accessibility = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+	// macOS 27 calls this pane Device Control and Data Access (formerly Accessibility);
+	// the anchor kept its old name.
+	static let deviceControl = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
 	static let inputMonitoring = "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"
 
 	static func open(_ address: String) {
@@ -22,14 +24,15 @@ struct HealthRow: View {
 	var buttonHelp = ""
 	var buttonCaption = ""
 	var action: (() -> Void)?
+	@Environment(\.theme) private var theme
 
 	var body: some View {
 		HStack(alignment: .center, spacing: 10) {
 			BadgeView(badge: badge)
 			VStack(alignment: .leading, spacing: 2) {
 				HStack(spacing: 6) {
-					Text(title)
-					Text(badge.word).font(.caption.weight(.semibold)).foregroundStyle(badge.color)
+					Text(title).foregroundStyle(theme.primaryText)
+					BadgeWord(badge: badge)
 				}
 				Hint(detail)
 			}
@@ -49,26 +52,16 @@ struct StatusView: View {
 	private let dateFormat = Date.FormatStyle(date: .abbreviated, time: .standard)
 
 	var body: some View {
-		Form {
+		PaneScroll {
 			if let banner = versionProblem {
-				Section {
-					Banner(badge: .warning, title: banner.title, detail: banner.detail)
-				}
+				Banner(badge: .warning, title: banner.title, detail: banner.detail)
 			}
-			Section("Background Service") {
-				LabeledContent("State") {
-					Text(daemon.state.title)
-				}
-				LabeledContent("Label") {
-					Text("\(daemonLabel) in \(daemon.domain)").textSelection(.enabled)
-				}
+			DVSection("Background Service") {
+				DVInfoRow("State", daemon.state.title)
+				DVInfoRow("Label", "\(daemonLabel) in \(daemon.domain)")
 				if let status = health.status {
-					LabeledContent("Version") {
-						Text("dvdaemon \(status.version), pid \(status.pid)")
-					}
-					LabeledContent("Running since") {
-						Text(status.startedAt.formatted(dateFormat))
-					}
+					DVInfoRow("Version", "dvdaemon \(status.version), pid \(status.pid)")
+					DVInfoRow("Running since", status.startedAt.formatted(dateFormat))
 				}
 				if let result = daemon.lastResult {
 					Banner(badge: daemon.lastFailed ? .bad : .ok, title: daemon.lastFailed ? "Last action failed" : "Done",
@@ -81,36 +74,37 @@ struct StatusView: View {
 				}
 				.disabled(daemon.busy != nil)
 			}
-			Section {
-				HealthRow(title: "Accessibility (dvdaemon)", badge: accessibilityBadge, detail: accessibilityDetail,
+			DVSection("Permissions and Health", footer: health.refreshedAt.map {
+				"Checked \($0.formatted(date: .omitted, time: .standard)). Rechecked when this window becomes active."
+			}) {
+				HealthRow(title: "Device Control and Data Access (dvdaemon)", badge: accessibilityBadge,
+					detail: accessibilityDetail,
 					buttonTitle: "Open Settings...",
-					buttonHelp: "Opens System Settings > Privacy & Security > Accessibility. Turn on dvdaemon there; if it is missing, click + and add /usr/local/bin/dvdaemon.",
-					buttonCaption: "Privacy > Accessibility") {
-					SettingsPane.open(SettingsPane.accessibility)
+					buttonHelp: "Opens System Settings > Privacy & Security > Device Control and Data Access (called Accessibility before macOS 27). Turn on dvdaemon there; if it is missing, click + and add /usr/local/bin/dvdaemon.",
+					buttonCaption: "Privacy > Device Control and Data Access") {
+					SettingsPane.open(SettingsPane.deviceControl)
 				}
+				DVDivider()
 				HealthRow(title: "Input Monitoring (dvdaemon)", badge: inputBadge, detail: inputDetail,
 					buttonTitle: "Open Settings...",
 					buttonHelp: "Opens System Settings > Privacy & Security > Input Monitoring. Turn on dvdaemon there, then click Restart.",
 					buttonCaption: "Privacy > Input Monitoring") {
 					SettingsPane.open(SettingsPane.inputMonitoring)
 				}
+				DVDivider()
 				HealthRow(title: "Finder Extension", badge: extensionBadge, detail: extensionDetail,
 					buttonTitle: "Open Settings...",
 					buttonHelp: "Opens the system's Finder extension settings, where DVDaemon can be turned on.",
 					buttonCaption: "Login Items & Extensions") {
 					FIFinderSyncController.showExtensionManagementInterface()
 				}
+				DVDivider()
 				HealthRow(title: "Event Tap", badge: tapBadge, detail: tapDetail)
+				DVDivider()
 				HealthRow(title: "Configuration", badge: configBadge, detail: configDetail)
-			} header: {
-				Text("Permissions and Health")
-			} footer: {
-				if let date = health.refreshedAt {
-					Hint("Checked \(date.formatted(date: .omitted, time: .standard)). Rechecked when this window becomes active.")
-				}
 			}
-			Section("Setup Help") {
-				Hint("Privacy grants belong to the dvdaemon binary. With ad-hoc signing (the default) every reinstall changes its signature, so remove dvdaemon from both lists and add it again after ./install.sh.")
+			DVSection("Setup Help") {
+				Hint("Privacy grants belong to the dvdaemon binary. With ad-hoc signing (the default) every reinstall changes its signature, so remove dvdaemon from both lists (Device Control and Data Access, and Input Monitoring) and add it again after ./install.sh.")
 				HStack(spacing: 12) {
 					DVButton("Reveal dvdaemon", systemImage: "folder",
 						help: "Shows /usr/local/bin/dvdaemon in Finder, so it can be dragged into the Privacy lists.",
@@ -126,7 +120,6 @@ struct StatusView: View {
 				}
 			}
 		}
-		.formStyle(.grouped)
 	}
 
 	private var daemonQuiet: String {
@@ -203,7 +196,7 @@ struct StatusView: View {
 		switch status.tap {
 		case .running: text = "Active. Re-enabled automatically after a timeout, sleep or screen wake."
 		case .disabled: text = "Disabled by macOS. dvdaemon re-enables it within 10 seconds."
-		case .missing: text = "No event tap: grant Accessibility and Input Monitoring, then Restart."
+		case .missing: text = "No event tap: grant Device Control and Data Access and Input Monitoring, then Restart."
 		}
 		if let date = status.lastTapRecovery, let reason = status.lastTapRecoveryReason {
 			text += " Last recovery: \(reason) at \(date.formatted(date: .omitted, time: .standard))."

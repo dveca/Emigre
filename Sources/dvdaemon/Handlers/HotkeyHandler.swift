@@ -33,7 +33,7 @@ final class HotkeyHandler: EventHandler {
 	}
 
 	func handle(type: CGEventType, event: CGEvent) -> Bool {
-		if isSuspended {
+		if isSuspended || !config.enabled {
 			return false
 		}
 		let keyCode = event.getIntegerValueField(.keyboardEventKeycode)

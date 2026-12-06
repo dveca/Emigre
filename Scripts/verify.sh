@@ -48,7 +48,7 @@ else
 fi
 
 echo "== Controls use the DV wrappers"
-bad=$(grep -nE '(^|[^A-Za-z.])(Toggle|Button|Stepper|TextField|Picker|Slider|Menu|SecureField)[[:space:]]*[({]' \
+bad=$(grep -nE '(^|[^A-Za-z.])(Toggle|Button|Stepper|TextField|Picker|ColorPicker|Slider|Menu|SecureField)[[:space:]]*[({]' \
 	-r Sources/DVDaemonApp --include '*.swift' \
 	| grep -v 'Views/Components.swift' | grep -v 'Views/ShortcutRecorder.swift')
 if [ -n "$bad" ]; then

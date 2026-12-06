@@ -7,25 +7,19 @@ struct FinderMenuView: View {
 	// View state in an ObservableObject: @State is a macro that the Command Line
 	// Tools cannot expand.
 	@StateObject private var state = FinderViewState()
+	@Environment(\.theme) private var theme
 
 	private let finder = FinderConfig()
 
 	var body: some View {
-		Form {
-			Section {
-				DVToggle("Finder context menu", isOn: config.boolBinding(["finder", "enabled"]) { true },
-					help: "Turns all DVDaemon items in the Finder menu on or off. The menu appears when you right-click empty space in a Finder window.",
-					caption: "Master switch for the items below")
-			} footer: {
-				Hint("Changes apply the next time you right-click; no Finder restart needed.")
-			}
+		PaneScroll {
 			newFileSection
 			templatesSection
 			openHereSection
-			Section("Other Items") {
+			DVSection("Other Items", footer: "Changes apply the next time you right-click; no Finder restart needed.") {
 				DVToggle("Copy Path", isOn: config.boolBinding(["finder", "copyPath"]) { true },
-					help: "Adds a Copy Path submenu: the folder's POSIX path, a shell-escaped path, or a ready-to-paste cd command.",
-					caption: "POSIX path, shell-escaped, or cd command")
+					help: "Adds a Copy Path item that copies the folder's path. A path with spaces or shell characters ($, !, quotes, parentheses...) is wrapped in single quotes, so it can be pasted into Terminal as is.",
+					caption: "Plain path, or 'single-quoted' when needed")
 				DVToggle("Paste Clipboard as File", isOn: config.boolBinding(["finder", "pasteAsFile"]) { true },
 					help: "When the clipboard holds an image or text (not files), saves it as a timestamped .png or .txt in the folder.",
 					caption: "Saves copied images or text as a file")
@@ -37,11 +31,10 @@ struct FinderMenuView: View {
 					help: "Adds a New Link submenu that asks for a file or folder and creates a symlink or alias to it. Written as finder.newLink.",
 					caption: "Pick a target, then make a symlink or alias")
 				DVToggle("Toggle Hidden Files", isOn: config.boolBinding(["finder", "toggleHiddenFiles"]) { true },
-					help: "Adds an item that shows or hides hidden files, by sending Finder its own Cmd+Shift+. shortcut. Needs Accessibility for dvdaemon.",
+					help: "Adds an item that shows or hides hidden files, by sending Finder its own Cmd+Shift+. shortcut. Needs Device Control and Data Access for dvdaemon.",
 					caption: "Same as Cmd+Shift+. in Finder")
 			}
 		}
-		.formStyle(.grouped)
 		.onAppear {
 			state.templates = TemplateStore.names()
 		}
@@ -50,7 +43,7 @@ struct FinderMenuView: View {
 	// MARK: New File
 
 	private var newFileSection: some View {
-		Section {
+		DVSection("New File") {
 			DVToggle("New File submenu", isOn: config.boolBinding(["finder", "newFile", "enabled"]) { true },
 				help: "Adds a New File submenu with the file types and templates below.",
 				caption: "Create files in the folder you right-clicked")
@@ -60,8 +53,10 @@ struct FinderMenuView: View {
 					DVToggle(type.title, isOn: Binding(get: { true }, set: { _ in
 						config.setNewFileTypes(enabled.filter { $0 != type })
 					}),
-						help: "Shown in the New File submenu, in this order. Turn off to remove it.",
-						caption: "In the menu, position \(index + 1)")
+						help: "Shown in the New File submenu, in this order. Turn off to remove it."
+							+ (type == .docx ? " A minimal, valid Word document; listed only while Microsoft Word is installed." : ""),
+						caption: type.isAvailable ? "In the menu, position \(index + 1)"
+							: "Position \(index + 1); hidden: Microsoft Word is not installed")
 					DVButton("Move Up", systemImage: "chevron.up", iconOnly: true, placement: .trailing,
 						help: "Moves \(type.title) up in the submenu.", caption: "Up") {
 						var list = enabled
@@ -86,20 +81,18 @@ struct FinderMenuView: View {
 					caption: "Not in the menu")
 			}
 			DVToggle("Rename after creating", isOn: config.boolBinding(["finder", "newFile", "renameAfterCreate"]) { true },
-				help: "After a file is created, Finder selects it and starts editing its name, as if you pressed Return. Needs Accessibility for dvdaemon.",
+				help: "After a file is created, Finder selects it and starts editing its name, as if you pressed Return. Needs Device Control and Data Access for dvdaemon.",
 				caption: "Start editing the new file's name")
 			DVToggle("Executable scripts", isOn: config.boolBinding(["finder", "newFile", "executableScripts"]) { true },
 				help: "New .sh, .lua and .swift files get execute permission (mode 755) and a #! line.",
 				caption: "chmod +x for .sh, .lua and .swift")
-		} header: {
-			Text("New File")
 		}
 	}
 
 	// MARK: Templates
 
 	private var templatesSection: some View {
-		Section {
+		DVSection("Templates", footer: "Templates take effect at once; they are files, not config settings, so there is nothing to save.") {
 			if state.templates.isEmpty {
 				Hint("No templates yet. Any regular file in the templates folder appears in New File, for example a .docx or .xlsx.")
 			}
@@ -109,7 +102,7 @@ struct FinderMenuView: View {
 						.resizable()
 						.frame(width: 28, height: 28)
 					VStack(alignment: .leading, spacing: 1) {
-						Text(name)
+						Text(name).foregroundStyle(theme.primaryText)
 						Hint(ByteCountFormatter.string(fromByteCount: Int64(TemplateStore.size(name)), countStyle: .file))
 					}
 					Spacer(minLength: 8)
@@ -130,7 +123,7 @@ struct FinderMenuView: View {
 					addTemplate()
 				}
 				DVButton("Create Blank Word (.docx) Template", systemImage: "doc.richtext",
-					help: "Writes an empty Word document (made with macOS's own .docx writer) into the templates folder, so New File offers .docx.",
+					help: "Writes an empty Word document into the templates folder, as a starting point you can open in Word and change (fonts, margins, letterhead). New File then offers it next to Word Document (.docx).",
 					caption: "Adds Word Document.docx") {
 					runTemplate { "Created \(try TemplateStore.createBlankWord())." }
 				}
@@ -142,12 +135,8 @@ struct FinderMenuView: View {
 				NSWorkspace.shared.open(TemplateStore.folder)
 			}
 			if let message = state.templateMessage {
-				Text(message).font(.caption).foregroundStyle(state.templateFailed ? .red : .secondary)
+				Text(message).font(.caption).foregroundStyle(state.templateFailed ? theme.danger : theme.secondaryText)
 			}
-		} header: {
-			Text("Templates")
-		} footer: {
-			Hint("Templates take effect at once; they are files, not config settings, so there is nothing to save.")
 		}
 	}
 
@@ -193,10 +182,13 @@ struct FinderMenuView: View {
 	}
 
 	private var openHereSection: some View {
-		Section {
+		DVSection("Open Here", footer: "Apps that are not installed are left out of the menu. Removing a built-in entry excludes it.") {
 			DVToggle("Open Here submenu", isOn: config.boolBinding(["finder", "openHere", "enabled"]) { true },
 				help: "Adds an Open Here submenu that opens the folder you right-clicked in one of the apps below.",
 				caption: "Open the folder in another app")
+			DVToggle("Show on the Desktop", isOn: config.boolBinding(["finder", "openHere", "showOnDesktop"]) { false },
+				help: "When off, Open Here is left out when you right-click inside your Desktop folder (~/Desktop), where it is rarely wanted. Written as finder.openHere.showOnDesktop.",
+				caption: "Off: hidden when the folder is ~/Desktop")
 			DVPicker("Terminal app", selection: config.stringBinding(["finder", "openHere", "terminalBundleID"],
 				finder.terminalBundleID), options: terminalOptions,
 				help: "The app behind the built-in Terminal entry, and behind the Open Terminal Here hotkey. Only installed terminals are listed.",
@@ -230,12 +222,8 @@ struct FinderMenuView: View {
 				addCustomApp(to: nodes)
 			}
 			if let message = state.appMessage {
-				Text(message).font(.caption).foregroundStyle(.red)
+				Text(message).font(.caption).foregroundStyle(theme.danger)
 			}
-		} header: {
-			Text("Open Here")
-		} footer: {
-			Hint("Apps that are not installed are left out of the menu. Removing a built-in entry excludes it.")
 		}
 	}
 
@@ -269,6 +257,7 @@ private struct OpenAppRow: View {
 	let count: Int
 	let nodes: [JSONNode]
 	@EnvironmentObject private var config: ConfigDocument
+	@Environment(\.theme) private var theme
 
 	static func builtinName(_ app: OpenApp) -> String {
 		switch app {
@@ -316,7 +305,7 @@ private struct OpenAppRow: View {
 			let url = AppLookup.url(bundleID: app.bundleID(terminal: terminal))
 			icon(url)
 			VStack(alignment: .leading, spacing: 1) {
-				Text(url.map(AppLookup.name) ?? Self.builtinName(app))
+				Text(url.map(AppLookup.name) ?? Self.builtinName(app)).foregroundStyle(theme.primaryText)
 				Hint("Built-in \"\(name)\"" + (url == nil ? " - not installed, hidden from the menu" : ""))
 			}
 		} else if let app = node[["app"]]?.stringValue {
@@ -334,7 +323,7 @@ private struct OpenAppRow: View {
 		} else {
 			icon(nil)
 			VStack(alignment: .leading, spacing: 1) {
-				Text("Unknown entry")
+				Text("Unknown entry").foregroundStyle(theme.primaryText)
 				Hint("Not understood by dvdaemon; fix or remove it.")
 			}
 		}

@@ -11,6 +11,7 @@ struct DVShortcutField: View {
 	let caption: String
 	let onChange: (Int, [String]) -> Void
 	@EnvironmentObject private var recorder: KeyRecorder
+	@Environment(\.theme) private var theme
 
 	private var recording: Bool {
 		recorder.activeID == id
@@ -28,13 +29,19 @@ struct DVShortcutField: View {
 				} label: {
 					Text(recording ? "Press keys..." : KeyNames.shortcut(keyCode: keyCode, modifiers: modifiers))
 						.font(.system(.body, design: .monospaced))
+						.foregroundStyle(recording ? Color.white : theme.primaryText)
 						.frame(minWidth: 150)
+						.padding(.vertical, 5)
+						.padding(.horizontal, 10)
+						.background(recording ? theme.accent : theme.window, in: RoundedRectangle(cornerRadius: 6))
+						.overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(
+							conflict != nil ? theme.danger : (recording ? theme.accent : theme.cardBorder), lineWidth: 1))
+						.contentShape(RoundedRectangle(cornerRadius: 6))
 				}
-				.buttonStyle(.bordered)
-				.tint(recording ? .accentColor : (conflict == nil ? nil : .red))
+				.buttonStyle(.plain)
 				.help(help)
 				if let conflict = conflict {
-					Text(conflict).font(.caption).foregroundStyle(.red)
+					Text(conflict).font(.caption).foregroundStyle(theme.danger)
 				}
 			}
 		}

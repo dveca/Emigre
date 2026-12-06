@@ -7,13 +7,14 @@ struct DiagnosticsView: View {
 	// View state in an ObservableObject: @State is a macro that the Command Line
 	// Tools cannot expand.
 	@StateObject private var state = DiagnosticsViewState()
+	@Environment(\.theme) private var theme
 
 	private static let extensionLogCommand =
 		"/usr/bin/log show --last 10m --predicate 'subsystem == \"com.dveca.dvdaemon\"'"
 
 	var body: some View {
-		Form {
-			Section("Logs") {
+		PaneScroll {
+			DVSection("Logs") {
 				HStack(spacing: 12) {
 					DVButton("Open Output Log", systemImage: "doc.plaintext",
 						help: "Opens \(daemonOutLogPath) in Console. dvdaemon writes standard output here.",
@@ -34,7 +35,7 @@ struct DiagnosticsView: View {
 					state.message = "Copied: \(Self.extensionLogCommand)"
 				}
 			}
-			Section("Configuration") {
+			DVSection("Configuration") {
 				HStack(spacing: 12) {
 					DVButton("Open config.json", systemImage: "curlybraces",
 						help: "Opens \(configPath) in your default editor for JSON files. Unsaved changes in this app are not in the file yet.",
@@ -57,19 +58,22 @@ struct DiagnosticsView: View {
 					ScrollView {
 						Text(output)
 							.font(.system(.caption, design: .monospaced))
+							.foregroundStyle(theme.primaryText)
 							.textSelection(.enabled)
 							.frame(maxWidth: .infinity, alignment: .leading)
 					}
 					.frame(minHeight: 80, maxHeight: 220)
 					.padding(8)
-					.background((state.checkFailed ? Color.red : Color.secondary).opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+					.background(theme.window, in: RoundedRectangle(cornerRadius: 6))
+					.overlay(RoundedRectangle(cornerRadius: 6)
+						.strokeBorder(state.checkFailed ? theme.danger : theme.cardBorder, lineWidth: 1))
 				}
 				if let warnings = health.status?.configWarnings, !warnings.isEmpty {
 					Banner(badge: .warning, title: "Warnings from the running dvdaemon",
 						detail: warnings.joined(separator: "\n"))
 				}
 			}
-			Section("Finder") {
+			DVSection("Finder") {
 				DVButton("Relaunch Finder", systemImage: "arrow.clockwise.circle",
 					help: "Quits Finder; macOS starts it again at once. Helps when the context menu does not appear after an install.",
 					caption: "killall Finder") {
@@ -78,24 +82,15 @@ struct DiagnosticsView: View {
 					}
 				}
 			}
-			Section("Versions") {
-				LabeledContent("DVDaemon.app") {
-					Text(dvdaemonVersion)
-				}
-				LabeledContent("dvdaemon") {
-					Text(health.status?.version ?? "not reported")
-				}
-				LabeledContent("App location") {
-					Text(Bundle.main.bundlePath).textSelection(.enabled)
-				}
+			DVSection("Versions") {
+				DVInfoRow("DVDaemon.app", dvdaemonVersion)
+				DVInfoRow("dvdaemon", health.status?.version ?? "not reported")
+				DVInfoRow("App location", Bundle.main.bundlePath)
 			}
 			if let message = state.message {
-				Section {
-					Hint(message)
-				}
+				Hint(message)
 			}
 		}
-		.formStyle(.grouped)
 	}
 
 	private func openLog(_ path: String) {

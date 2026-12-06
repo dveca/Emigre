@@ -84,6 +84,8 @@ public struct HotkeyConfig {
 		.toggleHiddenFiles: Hotkey(enabled: false, keyCode: 4)
 	]
 
+	// hotkeys.enabled: off turns every hotkey off at once; each keeps its setting.
+	public var enabled = true
 	public var bindings = HotkeyConfig.defaults
 	public var custom: [CustomHotkey] = []
 
@@ -97,7 +99,7 @@ public struct HotkeyConfig {
 		let user = custom.map {
 			"custom \"\($0.name)\"=" + ($0.key.enabled ? $0.key.summary : "off")
 		}
-		return (builtIn + user).joined(separator: " ")
+		return (enabled ? "" : "(all off) ") + (builtIn + user).joined(separator: " ")
 	}
 
 	private struct Raw: Decodable {
@@ -116,9 +118,15 @@ public struct HotkeyConfig {
 	}
 
 	public static func parse(_ object: [String: Any], _ warnings: inout [String]) throws -> HotkeyConfig {
-		let known = Set(HotkeyAction.allCases.map { $0.rawValue } + ["custom"])
+		let known = Set(HotkeyAction.allCases.map { $0.rawValue } + ["custom", "enabled"])
 		warnUnknownKeys(object, known: known, in: "hotkeys.", &warnings)
 		var config = HotkeyConfig()
+		if let value = object["enabled"], !(value is NSNull) {
+			guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else {
+				throw ConfigError(reason: "hotkeys.enabled must be true or false")
+			}
+			config.enabled = number.boolValue
+		}
 		for action in HotkeyAction.allCases {
 			let name = "hotkeys.\(action.rawValue)"
 			guard let value = object[action.rawValue], !(value is NSNull) else { continue }

@@ -136,7 +136,7 @@ final class FinderActions {
 	}
 
 	private func postToFinder(_ key: CGKeyCode, _ flags: CGEventFlags) throws {
-		guard AXIsProcessTrusted() else { throw FileError("Accessibility permission is missing") }
+		guard AXIsProcessTrusted() else { throw FileError("Device Control and Data Access permission is missing") }
 		guard let finder = NSRunningApplication.runningApplications(withBundleIdentifier: finderBundleID).first
 		else { throw FileError("Finder is not running") }
 		let source = CGEventSource(stateID: .privateState)
@@ -247,7 +247,7 @@ final class FinderActions {
 	func copyFolderPath() {
 		withActiveFolder { folder in
 			NSPasteboard.general.clearContents()
-			NSPasteboard.general.setString(folder, forType: .string)
+			NSPasteboard.general.setString(copyablePath(folder), forType: .string)
 		}
 	}
 
