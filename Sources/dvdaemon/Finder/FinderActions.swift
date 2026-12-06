@@ -41,8 +41,10 @@ final class FinderActions {
 			return config.openHereEnabled && entry.map(config.openApps.contains) == true
 		case .pasteAsFile:
 			return config.pasteAsFile
-		case .pasteSymlink, .pasteAlias, .newSymlink, .newAlias:
-			return config.links
+		case .pasteSymlink, .pasteAlias:
+			return config.pasteLinks
+		case .newSymlink, .newAlias:
+			return config.newLink
 		case .toggleHiddenFiles:
 			return config.toggleHiddenFiles
 		}

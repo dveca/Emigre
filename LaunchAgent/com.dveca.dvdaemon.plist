@@ -8,10 +8,13 @@
 	<array>
 		<string>/usr/local/bin/dvdaemon</string>
 	</array>
-	<!-- The Finder extension connects here; launchd starts dvdaemon on demand. -->
+	<!-- The Finder extension (.finder) and DVDaemon.app (.control) connect here;
+		launchd starts dvdaemon on demand. Each accepts only its own client. -->
 	<key>MachServices</key>
 	<dict>
 		<key>com.dveca.dvdaemon.finder</key>
+		<true/>
+		<key>com.dveca.dvdaemon.control</key>
 		<true/>
 	</dict>
 	<key>RunAtLoad</key>

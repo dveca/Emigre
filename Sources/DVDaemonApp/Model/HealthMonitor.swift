@@ -1,0 +1,47 @@
+import DVDaemonShared
+import FinderSync
+import Foundation
+
+enum ExtensionState {
+	case unknown, enabled, disabled, notRegistered
+}
+
+// Live permission and health checks. Refreshed on launch, when the app becomes
+// active, after every lifecycle action and from the Refresh button.
+@MainActor
+final class HealthMonitor: ObservableObject {
+	// From dvdaemon itself; nil when it is off or does not answer.
+	@Published private(set) var status: DaemonStatus?
+	@Published private(set) var statusMissing = false
+	@Published private(set) var extensionState: ExtensionState = .unknown
+	@Published private(set) var refreshedAt: Date?
+	@Published private(set) var refreshing = false
+
+	func refresh(daemonOn: Bool, control: ControlClient) async {
+		refreshing = true
+		status = daemonOn ? await control.status() : nil
+		statusMissing = daemonOn && status == nil
+		extensionState = await detectExtension()
+		refreshedAt = Date()
+		refreshing = false
+	}
+
+	func update(_ fresh: DaemonStatus) {
+		status = fresh
+		statusMissing = false
+	}
+
+	// pluginkit marks the user's choice with + or -; without a mark the
+	// system default applies, which the containing app can ask about.
+	private func detectExtension() async -> ExtensionState {
+		let result = await ProcessRunner.run(ProcessRunner.pluginkit, ["-m", "-i", finderExtensionID])
+		for line in result.output.split(separator: "\n") where line.contains(finderExtensionID) {
+			switch line.trimmingCharacters(in: .whitespaces).first {
+			case "+": return .enabled
+			case "-": return .disabled
+			default: return FIFinderSyncController.isExtensionEnabled ? .enabled : .disabled
+			}
+		}
+		return .notRegistered
+	}
+}

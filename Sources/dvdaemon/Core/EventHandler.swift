@@ -1,8 +1,9 @@
 import CoreGraphics
+import DVDaemonShared
 
 // One input utility. To add another:
 //	1. Implement this protocol in Handlers/.
-//	2. Add its config section to Core/Config.swift.
+//	2. Add its config section to DVDaemonShared/AppConfig.swift.
 //	3. Register it in main.swift.
 // All calls happen on the main thread.
 protocol EventHandler: AnyObject {

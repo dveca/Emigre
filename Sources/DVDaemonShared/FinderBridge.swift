@@ -3,8 +3,14 @@ import Foundation
 // XPC contract between the sandboxed extension and the dvdaemon LaunchAgent.
 // The service name also appears in the LaunchAgent plist and the entitlements.
 public let finderServiceName = "com.dveca.dvdaemon.finder"
-public let finderExtensionID = "com.dveca.DVDaemonFinder.FinderSync"
-public let installedExtensionPath = "/Applications/DVDaemonFinder.app/Contents/PlugIns/DVDaemonFinderSync.appex"
+public let appBundleID = "com.dveca.DVDaemon"
+// An extension's identifier must start with its host app's identifier.
+public let finderExtensionID = appBundleID + ".FinderSync"
+public let installedAppPath = "/Applications/DVDaemon.app"
+public let installedExtensionPath = installedAppPath + "/Contents/PlugIns/DVDaemonFinderSync.appex"
+// The host app before 1.1. install.sh removes it.
+public let legacyAppPath = "/Applications/DVDaemonFinder.app"
+public let legacyExtensionID = "com.dveca.DVDaemonFinder.FinderSync"
 
 @objc public protocol FinderBridge {
 	func perform(_ request: Data, reply: @escaping (Data) -> Void)

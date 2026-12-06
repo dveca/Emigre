@@ -1,22 +1,7 @@
 import DVDaemonShared
 import Foundation
-import Security
 
 private let maxRequestBytes = 8 * 1024
-
-// Accepts only the installed extension. Its code hash is read on every
-// connection, because each rebuild changes it.
-private func extensionRequirement() -> String? {
-	var code: SecStaticCode?
-	let url = URL(fileURLWithPath: installedExtensionPath) as CFURL
-	guard SecStaticCodeCreateWithPath(url, [], &code) == errSecSuccess, let staticCode = code else { return nil }
-	var information: CFDictionary?
-	guard SecCodeCopySigningInformation(staticCode, [], &information) == errSecSuccess,
-		let dictionary = information as? [String: Any],
-		let hash = dictionary[kSecCodeInfoUnique as String] as? Data else { return nil }
-	let hex = hash.map { String(format: "%02x", $0) }.joined()
-	return "identifier \"\(finderExtensionID)\" and cdhash H\"\(hex)\""
-}
 
 private final class BridgeEndpoint: NSObject, FinderBridge {
 	private let actions: FinderActions
@@ -54,7 +39,8 @@ final class FinderBridgeListener: NSObject, NSXPCListenerDelegate {
 	}
 
 	func listener(_ listener: NSXPCListener, shouldAcceptNewConnection connection: NSXPCConnection) -> Bool {
-		guard let requirement = extensionRequirement() else {
+		// Accepts only the installed extension.
+		guard let requirement = pinnedRequirement(path: installedExtensionPath, identifier: finderExtensionID) else {
 			log("warning: finder: cannot read the signature of \(installedExtensionPath); rejecting")
 			return false
 		}

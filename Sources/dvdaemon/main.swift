@@ -35,6 +35,7 @@ case "--check-config":
 	do {
 		let result = try loadConfigFile()
 		result.warnings.forEach { log("warning: config: \($0)") }
+		print("dvdaemon \(dvdaemonVersion)")
 		print("valid: \(configPath)")
 		print(result.config.summary)
 		exit(0)
@@ -49,7 +50,9 @@ verbose = option == "--verbose"
 
 // Register new handlers here.
 let finderActions = FinderActions()
-let router = EventRouter(handlers: [HotkeyHandler(finder: finderActions), ZoomHandler()])
+let hotkeyHandler = HotkeyHandler(finder: finderActions)
+let router = EventRouter(handlers: [hotkeyHandler, ZoomHandler()])
+let startedAt = Date()
 
 // Load before the permission check so the file exists even on a failed first run.
 createConfigIfMissing()
@@ -90,6 +93,20 @@ if !CGPreflightListenEventAccess() {
 let bridge = interactive ? nil : FinderBridgeListener(actions: finderActions)
 bridge?.start()
 
+// DVDaemon.app reads this: only dvdaemon can tell whether its own binary holds
+// the Accessibility and Input Monitoring grants.
+func currentStatus() -> DaemonStatus {
+	DaemonStatus(version: dvdaemonVersion, pid: getpid(), startedAt: startedAt,
+		accessibility: AXIsProcessTrusted(), inputMonitoring: CGPreflightListenEventAccess(),
+		tap: router.tapState, lastTapRecovery: router.lastRecovery,
+		lastTapRecoveryReason: router.lastRecoveryReason, configCheckedAt: watcher.checkedAt,
+		configLoadedAt: watcher.loadedAt, configError: watcher.lastError,
+		configWarnings: watcher.warnings, hotkeysSuspended: hotkeyHandler.isSuspended)
+}
+let control = interactive ? nil : ControlListener(status: currentStatus, hotkeys: hotkeyHandler)
+control?.start()
+let wakeMonitor = WakeMonitor { router.verifyTap($0) }
+
 // A failure exit lets KeepAlive retry with a fresh process after ThrottleInterval.
 var retryTimer: DispatchSourceTimer?
 var problem: String?
@@ -116,6 +133,7 @@ if let problem = problem {
 	timer.resume()
 	retryTimer = timer
 } else {
-	log(interactive ? "running; press Ctrl+C to stop" : "running")
+	wakeMonitor.start()
+	log(interactive ? "running \(dvdaemonVersion); press Ctrl+C to stop" : "running \(dvdaemonVersion)")
 }
 application.run()

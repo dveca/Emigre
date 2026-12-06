@@ -11,6 +11,11 @@ final class ConfigWatcher {
 	private let onChange: (AppConfig) -> Void
 	private var last: Signature?
 	private var timer: DispatchSourceTimer?
+	// What the last read found, for the status shown in DVDaemon.app.
+	private(set) var checkedAt: Date?
+	private(set) var loadedAt: Date?
+	private(set) var lastError: String?
+	private(set) var warnings: [String] = []
 
 	init(onChange: @escaping (AppConfig) -> Void) {
 		self.onChange = onChange
@@ -41,6 +46,8 @@ final class ConfigWatcher {
 		if current == last { return }
 		last = current
 		if current == nil {
+			checkedAt = Date()
+			lastError = "file is missing; previous settings kept"
 			log("warning: config file is missing; keeping previous settings")
 			return
 		}
@@ -49,13 +56,18 @@ final class ConfigWatcher {
 
 	// Applies the file if valid. Otherwise the current configuration stays.
 	private func load(_ successMessage: String) {
+		checkedAt = Date()
 		do {
 			let result = try loadConfigFile()
 			result.warnings.forEach { log("warning: config: \($0)") }
 			onChange(result.config)
+			loadedAt = checkedAt
+			lastError = nil
+			warnings = result.warnings
 			log("\(successMessage):\n\(result.config.summary)")
 		} catch {
 			let reason = (error as? ConfigError)?.reason ?? error.localizedDescription
+			lastError = reason
 			log("warning: config rejected (\(reason)); keeping previous settings")
 		}
 	}

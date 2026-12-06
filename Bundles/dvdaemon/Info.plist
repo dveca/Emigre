@@ -1,23 +1,39 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Embedded in the dvdaemon binary, so privacy prompts have a name and a reason. -->
+<!-- DVDaemon.app: the Settings and Control Center window, and the host of the
+	Finder extension in Contents/PlugIns. The background work is done by the
+	separate dvdaemon LaunchAgent, so quitting this app stops nothing. -->
 <plist version="1.0">
 <dict>
 	<key>CFBundleIdentifier</key>
-	<string>com.dveca.dvdaemon</string>
+	<string>com.dveca.DVDaemon</string>
+	<key>CFBundleExecutable</key>
+	<string>DVDaemon</string>
 	<key>CFBundleName</key>
-	<string>dvdaemon</string>
-	<key>NSAppleEventsUsageDescription</key>
-	<string>DVDaemon asks Finder which folder its front window shows.</string>
-	<key>NSDesktopFolderUsageDescription</key>
-	<string>DVDaemon creates the files you choose from the Finder menu.</string>
-	<key>NSDocumentsFolderUsageDescription</key>
-	<string>DVDaemon creates the files you choose from the Finder menu.</string>
-	<key>NSDownloadsFolderUsageDescription</key>
-	<string>DVDaemon creates the files you choose from the Finder menu.</string>
-	<key>NSRemovableVolumesUsageDescription</key>
-	<string>DVDaemon creates the files you choose from the Finder menu.</string>
-	<key>NSNetworkVolumesUsageDescription</key>
-	<string>DVDaemon creates the files you choose from the Finder menu.</string>
+	<string>DVDaemon</string>
+	<key>CFBundleDisplayName</key>
+	<string>DVDaemon</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>2</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSSupportsAutomaticTermination</key>
+	<false/>
+	<key>NSSupportsSuddenTermination</key>
+	<false/>
 </dict>
 </plist>

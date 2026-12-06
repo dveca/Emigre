@@ -34,6 +34,11 @@ public struct CustomApp: Codable, Equatable {
 	public var label: String
 	public var app: String
 
+	public init(label: String, app: String) {
+		self.label = label
+		self.app = app
+	}
+
 	// Nil if the app is not installed.
 	public func applicationURL() -> URL? {
 		let path = (app as NSString).expandingTildeInPath
@@ -81,7 +86,12 @@ public struct FinderConfig {
 	public var openApps = OpenApp.allCases.map(OpenEntry.builtin)
 	public var copyPath = true
 	public var pasteAsFile = true
+	// The default for pasteLinks and newLink when they are not written out.
 	public var links = true
+	// "Paste as Symlink" and "Paste as Alias" (shown when files are copied).
+	public var pasteLinks = true
+	// The "New Link" submenu.
+	public var newLink = true
 	public var toggleHiddenFiles = true
 
 	public init() {}
@@ -104,7 +114,7 @@ public struct FinderConfig {
 			+ " renameAfterCreate=\(renameAfterCreate) executableScripts=\(executableScripts)"
 			+ " openHere=\(openHereEnabled ? openApps.map { $0.summary }.joined(separator: ", ") : "off")"
 			+ " terminal=\(terminalBundleID) copyPath=\(copyPath) pasteAsFile=\(pasteAsFile)"
-			+ " links=\(links) toggleHiddenFiles=\(toggleHiddenFiles)"
+			+ " pasteLinks=\(pasteLinks) newLink=\(newLink) toggleHiddenFiles=\(toggleHiddenFiles)"
 	}
 
 	// A shorthand string or a { "label", "app" } object.
@@ -139,6 +149,8 @@ public struct FinderConfig {
 		var copyPath: Bool?
 		var pasteAsFile: Bool?
 		var links: Bool?
+		var pasteLinks: Bool?
+		var newLink: Bool?
 		var toggleHiddenFiles: Bool?
 	}
 
@@ -153,7 +165,7 @@ public struct FinderConfig {
 
 	public static func parse(_ object: [String: Any], _ warnings: inout [String]) throws -> FinderConfig {
 		warnUnknownKeys(object, known: ["enabled", "newFile", "openHere", "copyPath", "pasteAsFile", "links",
-			"toggleHiddenFiles"], in: "finder.", &warnings)
+			"pasteLinks", "newLink", "toggleHiddenFiles"], in: "finder.", &warnings)
 		if let nested = object["newFile"] as? [String: Any] {
 			warnUnknownKeys(nested, known: ["enabled", "types", "renameAfterCreate", "executableScripts"],
 				in: "finder.newFile.", &warnings)
@@ -193,6 +205,8 @@ public struct FinderConfig {
 		config.copyPath = raw.copyPath ?? config.copyPath
 		config.pasteAsFile = raw.pasteAsFile ?? config.pasteAsFile
 		config.links = raw.links ?? config.links
+		config.pasteLinks = raw.pasteLinks ?? config.links
+		config.newLink = raw.newLink ?? config.links
 		config.toggleHiddenFiles = raw.toggleHiddenFiles ?? config.toggleHiddenFiles
 		return config
 	}

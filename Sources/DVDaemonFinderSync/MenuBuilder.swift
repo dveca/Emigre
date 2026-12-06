@@ -55,14 +55,14 @@ extension DVFinderSync {
 		if config.pasteAsFile && !hasFiles && types.contains(where: { [.png, .tiff, .string].contains($0) }) {
 			menu.addItem(item("Paste Clipboard as File", send(.pasteAsFile)))
 		}
-		if config.links {
-			if hasFiles {
-				menu.addItem(item("Paste as Symlink", send(.pasteSymlink)))
-				menu.addItem(item("Paste as Alias", send(.pasteAlias)))
-			}
+		if config.pasteLinks && hasFiles {
+			menu.addItem(item("Paste as Symlink", send(.pasteSymlink)))
+			menu.addItem(item("Paste as Alias", send(.pasteAlias)))
+		}
+		if config.newLink {
 			addSubmenu("New Link", [
-				item("Symlink…", send(.newSymlink)),
-				item("Alias…", send(.newAlias))
+				item("Symlink...", send(.newSymlink)),
+				item("Alias...", send(.newAlias))
 			], to: menu)
 		}
 		if config.toggleHiddenFiles {
