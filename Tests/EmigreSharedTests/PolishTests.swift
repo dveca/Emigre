@@ -82,7 +82,7 @@ private func checkAddsThemeCleanly(_ text: String) throws {
 	#expect(config.theme.value("accentColor") == "#007ACC")
 }
 
-// A bad theme never rejects the file: emigred must keep working.
+// A bad theme never rejects the file: EmigreDaemon must keep working.
 @Test func themeProblemsAreWarnings() throws {
 	let json = """
 	{ "theme": { "preset": "Neon", "accentColor": "blue", "cardBorder": "#12345", "primaryText": "#abcdef", "glow": 1 } }

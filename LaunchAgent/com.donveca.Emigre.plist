@@ -6,10 +6,10 @@
 	<string>com.donveca.Emigre</string>
 	<key>ProgramArguments</key>
 	<array>
-		<string>/usr/local/bin/emigred</string>
+		<string>/usr/local/bin/EmigreDaemon</string>
 	</array>
 	<!-- The Finder extension (.finder) and Emigre.app (.control) connect here;
-		launchd starts emigred on demand. Each accepts only its own client. -->
+		launchd starts EmigreDaemon on demand. Each accepts only its own client. -->
 	<key>MachServices</key>
 	<dict>
 		<key>com.donveca.Emigre.finder</key>

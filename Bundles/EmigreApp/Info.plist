@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- Emigre.app: the Settings and Control Center window, and the host of the
 	Finder extension in Contents/PlugIns. The background work is done by the
-	separate emigred LaunchAgent, so quitting this app stops nothing. -->
+	separate EmigreDaemon LaunchAgent, so quitting this app stops nothing. -->
 <plist version="1.0">
 <dict>
 	<key>CFBundleIdentifier</key>

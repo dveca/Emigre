@@ -3,7 +3,7 @@ import SwiftUI
 
 // Emigre.app: the Settings and Control Center. It hosts the Finder extension
 // (Contents/PlugIns) but none of the background work, which belongs to the
-// emigred LaunchAgent. A regular app while its window is open; closing the
+// EmigreDaemon LaunchAgent. A regular app while its window is open; closing the
 // window quits it, and nothing stays in the Dock or the menu bar.
 @main
 struct EmigreApp: App {

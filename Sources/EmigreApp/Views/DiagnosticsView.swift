@@ -17,12 +17,12 @@ struct DiagnosticsView: View {
 			DVSection("Logs") {
 				HStack(spacing: 12) {
 					DVButton("Open Output Log", systemImage: "doc.plaintext",
-						help: "Opens \(daemonOutLogPath) in Console. emigred writes standard output here.",
+						help: "Opens \(daemonOutLogPath) in Console. EmigreDaemon writes standard output here.",
 						caption: daemonOutLogPath) {
 						openLog(daemonOutLogPath)
 					}
 					DVButton("Open Error Log", systemImage: "exclamationmark.bubble",
-						help: "Opens \(daemonErrLogPath) in Console. emigred logs config reloads, warnings and tap recovery here.",
+						help: "Opens \(daemonErrLogPath) in Console. EmigreDaemon logs config reloads, warnings and tap recovery here.",
 						caption: daemonErrLogPath) {
 						openLog(daemonErrLogPath)
 					}
@@ -49,8 +49,8 @@ struct DiagnosticsView: View {
 					}
 				}
 				DVButton("Run Check Config", systemImage: "checkmark.seal",
-					help: "Runs emigred --check-config on the saved file and shows whether it is valid and the effective settings.",
-					caption: "emigred --check-config") {
+					help: "Runs EmigreDaemon --check-config on the saved file and shows whether it is valid and the effective settings.",
+					caption: "EmigreDaemon --check-config") {
 					runCheck()
 				}
 				.disabled(state.running || !FileManager.default.isExecutableFile(atPath: daemonBinaryPath))
@@ -69,7 +69,7 @@ struct DiagnosticsView: View {
 						.strokeBorder(state.checkFailed ? theme.danger : theme.cardBorder, lineWidth: 1))
 				}
 				if let warnings = health.status?.configWarnings, !warnings.isEmpty {
-					Banner(badge: .warning, title: "Warnings from the running emigred",
+					Banner(badge: .warning, title: "Warnings from the running EmigreDaemon",
 						detail: warnings.joined(separator: "\n"))
 				}
 			}
@@ -84,7 +84,7 @@ struct DiagnosticsView: View {
 			}
 			DVSection("Versions") {
 				DVInfoRow("Emigre.app", emigreVersion)
-				DVInfoRow("emigred", health.status?.version ?? "not reported")
+				DVInfoRow("EmigreDaemon", health.status?.version ?? "not reported")
 				DVInfoRow("App location", Bundle.main.bundlePath)
 			}
 			if let message = state.message {
@@ -95,7 +95,7 @@ struct DiagnosticsView: View {
 
 	private func openLog(_ path: String) {
 		guard FileManager.default.fileExists(atPath: path) else {
-			state.message = "\(path) does not exist yet. It is created when emigred first runs."
+			state.message = "\(path) does not exist yet. It is created when EmigreDaemon first runs."
 			return
 		}
 		let console = URL(fileURLWithPath: "/System/Applications/Utilities/Console.app")

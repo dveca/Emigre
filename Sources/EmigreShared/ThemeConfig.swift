@@ -1,6 +1,6 @@
 import Foundation
 
-// The "theme" section of config.json. Only Emigre.app uses it; emigred reads
+// The "theme" section of config.json. Only Emigre.app uses it; EmigreDaemon reads
 // it to report problems. A bad value is a warning, never a reason to reject the
 // file, so a typo in a color cannot stop scroll zoom or the hotkeys.
 //

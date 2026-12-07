@@ -18,8 +18,8 @@ private final class Once: @unchecked Sendable {
 	}
 }
 
-// Talks to emigred over com.donveca.Emigre.control. One connection is kept
-// while the app runs, so emigred notices at once when the app goes away (and
+// Talks to EmigreDaemon over com.donveca.Emigre.control. One connection is kept
+// while the app runs, so EmigreDaemon notices at once when the app goes away (and
 // resumes hotkeys that were paused for the shortcut recorder).
 final class ControlClient: @unchecked Sendable {
 	private let lock = NSLock()
@@ -57,7 +57,7 @@ final class ControlClient: @unchecked Sendable {
 		old?.invalidate()
 	}
 
-	// nil when emigred is off, too old to have the service, or does not answer in 2 s.
+	// nil when EmigreDaemon is off, too old to have the service, or does not answer in 2 s.
 	func status() async -> DaemonStatus? {
 		decode(await call { proxy, reply in proxy.status(reply: reply) })
 	}

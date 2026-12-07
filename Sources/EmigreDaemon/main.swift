@@ -3,7 +3,7 @@ import AppKit
 import ApplicationServices
 
 let usageText = """
-Usage: emigred [option]
+Usage: EmigreDaemon [option]
 	(no option)	Run in the foreground (Ctrl+C stops it)
 	--verbose	Run and log decisions
 	--init-config	Create the config file if missing, then exit
@@ -35,7 +35,7 @@ case "--check-config":
 	do {
 		let result = try loadConfigFile()
 		result.warnings.forEach { log("warning: config: \($0)") }
-		print("emigred \(emigreVersion)")
+		print("EmigreDaemon \(emigreVersion)")
 		print("valid: \(configPath)")
 		print(result.config.summary)
 		exit(0)
@@ -84,7 +84,7 @@ if interactive {
 let promptKey = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
 let trusted = AXIsProcessTrustedWithOptions([promptKey: interactive] as CFDictionary)
 if !CGPreflightListenEventAccess() {
-	// Also adds emigred to the Input Monitoring list.
+	// Also adds EmigreDaemon to the Input Monitoring list.
 	log("Input Monitoring \(CGRequestListenEventAccess() ? "granted" : "not granted yet")")
 }
 
@@ -93,7 +93,7 @@ if !CGPreflightListenEventAccess() {
 let bridge = interactive ? nil : FinderBridgeListener(actions: finderActions)
 bridge?.start()
 
-// Emigre.app reads this: only emigred can tell whether its own binary holds
+// Emigre.app reads this: only EmigreDaemon can tell whether its own binary holds
 // the Device Control and Data Access (formerly Accessibility) and Input Monitoring grants.
 func currentStatus() -> DaemonStatus {
 	DaemonStatus(version: emigreVersion, pid: getpid(), startedAt: startedAt,

@@ -60,7 +60,7 @@ struct StatusView: View {
 				DVInfoRow("State", daemon.state.title)
 				DVInfoRow("Label", "\(daemonLabel) in \(daemon.domain)")
 				if let status = health.status {
-					DVInfoRow("Version", "emigred \(status.version), pid \(status.pid)")
+					DVInfoRow("Version", "EmigreDaemon \(status.version), pid \(status.pid)")
 					DVInfoRow("Running since", status.startedAt.formatted(dateFormat))
 				}
 				if let result = daemon.lastResult {
@@ -68,7 +68,7 @@ struct StatusView: View {
 						detail: result)
 				}
 				DVButton("Uninstall...", systemImage: "trash", role: .destructive,
-					help: "Stops emigred and removes the LaunchAgent, the Finder extension registration, the config folder (to the Trash), /usr/local/bin/emigred (asks for an administrator password) and this app (to the Trash). Asks for confirmation first.",
+					help: "Stops EmigreDaemon and removes the LaunchAgent, the Finder extension registration, the config folder (to the Trash), /usr/local/bin/EmigreDaemon (asks for an administrator password) and this app (to the Trash). Asks for confirmation first.",
 					caption: "Removes Emigre completely; asks first") {
 					model.confirmUninstall()
 				}
@@ -77,17 +77,17 @@ struct StatusView: View {
 			DVSection("Permissions and Health", footer: health.refreshedAt.map {
 				"Checked \($0.formatted(date: .omitted, time: .standard)). Rechecked when this window becomes active."
 			}) {
-				HealthRow(title: "Device Control and Data Access (emigred)", badge: accessibilityBadge,
+				HealthRow(title: "Device Control and Data Access (EmigreDaemon)", badge: accessibilityBadge,
 					detail: accessibilityDetail,
 					buttonTitle: "Open Settings...",
-					buttonHelp: "Opens System Settings > Privacy & Security > Device Control and Data Access (called Accessibility before macOS 27). Turn on emigred there; if it is missing, click + and add /usr/local/bin/emigred.",
+					buttonHelp: "Opens System Settings > Privacy & Security > Device Control and Data Access (called Accessibility before macOS 27). Turn on EmigreDaemon there; if it is missing, click + and add /usr/local/bin/EmigreDaemon.",
 					buttonCaption: "Privacy > Device Control and Data Access") {
 					SettingsPane.open(SettingsPane.deviceControl)
 				}
 				DVDivider()
-				HealthRow(title: "Input Monitoring (emigred)", badge: inputBadge, detail: inputDetail,
+				HealthRow(title: "Input Monitoring (EmigreDaemon)", badge: inputBadge, detail: inputDetail,
 					buttonTitle: "Open Settings...",
-					buttonHelp: "Opens System Settings > Privacy & Security > Input Monitoring. Turn on emigred there, then click Restart.",
+					buttonHelp: "Opens System Settings > Privacy & Security > Input Monitoring. Turn on EmigreDaemon there, then click Restart.",
 					buttonCaption: "Privacy > Input Monitoring") {
 					SettingsPane.open(SettingsPane.inputMonitoring)
 				}
@@ -104,15 +104,15 @@ struct StatusView: View {
 				HealthRow(title: "Configuration", badge: configBadge, detail: configDetail)
 			}
 			DVSection("Setup Help") {
-				Hint("Privacy grants belong to the emigred binary. With ad-hoc signing (the default) every reinstall changes its signature, so remove emigred from both lists (Device Control and Data Access, and Input Monitoring) and add it again after ./install.sh.")
+				Hint("Privacy grants belong to the EmigreDaemon binary. With ad-hoc signing (the default) every reinstall changes its signature, so remove EmigreDaemon from both lists (Device Control and Data Access, and Input Monitoring) and add it again after ./install.sh.")
 				HStack(spacing: 12) {
-					DVButton("Reveal emigred", systemImage: "folder",
-						help: "Shows /usr/local/bin/emigred in Finder, so it can be dragged into the Privacy lists.",
+					DVButton("Reveal EmigreDaemon", systemImage: "folder",
+						help: "Shows /usr/local/bin/EmigreDaemon in Finder, so it can be dragged into the Privacy lists.",
 						caption: "Drag into Privacy lists") {
 						NSWorkspace.shared.selectFile(daemonBinaryPath, inFileViewerRootedAtPath: "")
 					}
 					DVButton("Copy Path", systemImage: "doc.on.doc",
-						help: "Copies /usr/local/bin/emigred. In the + file panel press Cmd+Shift+G and paste it.",
+						help: "Copies /usr/local/bin/EmigreDaemon. In the + file panel press Cmd+Shift+G and paste it.",
 						caption: "For Cmd+Shift+G") {
 						NSPasteboard.general.clearContents()
 						NSPasteboard.general.setString(daemonBinaryPath, forType: .string)
@@ -125,19 +125,19 @@ struct StatusView: View {
 	private var daemonQuiet: String {
 		switch daemon.state {
 		case .disabled, .stopped: return "Turn Emigre on to check."
-		case .notInstalled: return "emigred is not installed."
+		case .notInstalled: return "EmigreDaemon is not installed."
 		default: return health.statusMissing
-			? "emigred did not answer. It may be an older version; run ./install.sh." : "Checking..."
+			? "EmigreDaemon did not answer. It may be an older version; run ./install.sh." : "Checking..."
 		}
 	}
 
 	private var versionProblem: (title: String, detail: String)? {
 		if let status = health.status, status.version != emigreVersion {
-			return ("emigred \(status.version) is running; this app is \(emigreVersion)",
+			return ("EmigreDaemon \(status.version) is running; this app is \(emigreVersion)",
 				"Run ./install.sh again so the background service and the app match.")
 		}
 		if daemon.state.isOn && health.statusMissing {
-			return ("emigred does not answer status requests",
+			return ("EmigreDaemon does not answer status requests",
 				"It is probably older than this app (1.0 has no status service). Run ./install.sh.")
 		}
 		return nil
@@ -151,7 +151,7 @@ struct StatusView: View {
 	private var accessibilityDetail: String {
 		guard let status = health.status else { return daemonQuiet }
 		return status.accessibility ? "Granted. Needed for the event tap, renaming new files and Toggle Hidden Files."
-			: "Missing. Scroll zoom and hotkeys cannot work; emigred restarts itself once it is granted."
+			: "Missing. Scroll zoom and hotkeys cannot work; EmigreDaemon restarts itself once it is granted."
 	}
 
 	private var inputBadge: Badge {
@@ -161,7 +161,7 @@ struct StatusView: View {
 
 	private var inputDetail: String {
 		guard let status = health.status else { return daemonQuiet }
-		return status.inputMonitoring ? "Granted. Lets emigred see scroll and key events."
+		return status.inputMonitoring ? "Granted. Lets EmigreDaemon see scroll and key events."
 			: "Missing. Grant it, then click Restart."
 	}
 
@@ -195,7 +195,7 @@ struct StatusView: View {
 		var text: String
 		switch status.tap {
 		case .running: text = "Active. Re-enabled automatically after a timeout, sleep or screen wake."
-		case .disabled: text = "Disabled by macOS. emigred re-enables it within 10 seconds."
+		case .disabled: text = "Disabled by macOS. EmigreDaemon re-enables it within 10 seconds."
 		case .missing: text = "No event tap: grant Device Control and Data Access and Input Monitoring, then Restart."
 		}
 		if let date = status.lastTapRecovery, let reason = status.lastTapRecoveryReason {
@@ -216,7 +216,7 @@ struct StatusView: View {
 	private var configDetail: String {
 		guard let status = health.status else { return daemonQuiet }
 		if let error = status.configError {
-			return "Rejected: \(error). emigred keeps the previous settings."
+			return "Rejected: \(error). EmigreDaemon keeps the previous settings."
 		}
 		if !status.configWarnings.isEmpty {
 			return "Loaded with warnings: " + status.configWarnings.joined(separator: "; ")

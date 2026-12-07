@@ -4,7 +4,7 @@
 #	2. ASCII only, and no line indented with spaces, in every source, script,
 #		plist and Markdown file.
 #	3. Emigre.app uses only the DV control wrappers (help + caption required).
-#	4. The built emigred accepts the live config.
+#	4. The built EmigreDaemon accepts the live config.
 #	5. Unit tests, if Xcode is installed (default config, round trips, defaults).
 set -uo pipefail
 
@@ -59,10 +59,10 @@ else
 fi
 
 echo "== Config compatibility"
-# The default file is checked by the tests (emigred ignores $HOME, so it
+# The default file is checked by the tests (EmigreDaemon ignores $HOME, so it
 # cannot be pointed at a temporary folder here).
 if [ -f "$HOME/.config/emigre/config.json" ]; then
-	if "$BIN_DIR/emigred" --check-config; then
+	if "$BIN_DIR/EmigreDaemon" --check-config; then
 		echo "ok: live config"
 	else
 		fail "the live config is rejected"

@@ -50,7 +50,7 @@ extension DVFinderSync {
 			// The plain path, or single-quoted when it has spaces or shell characters.
 			menu.addItem(item("Copy Path", .copy(copyablePath)))
 		}
-		// Only the types are checked here; emigred reads the data.
+		// Only the types are checked here; EmigreDaemon reads the data.
 		if config.pasteAsFile && !hasFiles && types.contains(where: { [.png, .tiff, .string].contains($0) }) {
 			menu.addItem(item("Paste Clipboard as File", send(.pasteAsFile)))
 		}

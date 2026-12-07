@@ -52,7 +52,7 @@ final class AppModel: ObservableObject {
 		}
 	}
 
-	// Saves, then watches emigred pick the file up (it checks once a second).
+	// Saves, then watches EmigreDaemon pick the file up (it checks once a second).
 	@discardableResult
 	func save(force: Bool = false) -> Bool {
 		guard let savedAt = config.save(force: force) else { return false }
@@ -101,14 +101,14 @@ final class AppModel: ObservableObject {
 		alert.alertStyle = .critical
 		alert.messageText = "Uninstall Emigre?"
 		alert.informativeText = """
-			This stops emigred and removes:
+			This stops EmigreDaemon and removes:
 			- the LaunchAgent \(daemon.plistPath)
 			- the Finder extension registration
 			- \(configDirectory) (moved to the Trash, with your templates)
 			- \(daemonBinaryPath) (macOS asks for an administrator password)
 			- \(Bundle.main.bundlePath) (moved to the Trash)
 
-			Scroll zoom, hotkeys and the Finder menu stop working. Privacy entries for emigred stay in System Settings until you remove them.
+			Scroll zoom, hotkeys and the Finder menu stop working. Privacy entries for EmigreDaemon stay in System Settings until you remove them.
 			"""
 		alert.addButton(withTitle: "Uninstall")
 		alert.addButton(withTitle: "Cancel")

@@ -1,6 +1,6 @@
 import Foundation
 
-// XPC contract between the sandboxed extension and the emigred LaunchAgent.
+// XPC contract between the sandboxed extension and the EmigreDaemon LaunchAgent.
 // The service name also appears in the LaunchAgent plist and the entitlements.
 public let finderServiceName = "com.donveca.Emigre.finder"
 public let appBundleID = "com.donveca.Emigre"

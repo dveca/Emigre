@@ -6,7 +6,7 @@ import os
 let logger = Logger(subsystem: "com.donveca.Emigre", category: "finder-extension")
 
 // Builds the menu for a right-click on empty space. It runs sandboxed: it only
-// reads the config and writes the clipboard; emigred does everything else.
+// reads the config and writes the clipboard; EmigreDaemon does everything else.
 // Several instances can be running at the same time.
 @objc(DVFinderSync)
 final class DVFinderSync: FIFinderSync {

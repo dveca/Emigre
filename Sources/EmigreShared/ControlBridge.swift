@@ -1,10 +1,10 @@
 import Foundation
 
-// XPC contract between Emigre.app and the emigred LaunchAgent. The service
+// XPC contract between Emigre.app and the EmigreDaemon LaunchAgent. The service
 // name also appears in the LaunchAgent plist. Only the installed app may connect.
 public let controlServiceName = "com.donveca.Emigre.control"
 public let daemonLabel = "com.donveca.Emigre"
-public let daemonBinaryPath = "/usr/local/bin/emigred"
+public let daemonBinaryPath = "/usr/local/bin/EmigreDaemon"
 public let daemonOutLogPath = "/tmp/emigre.out.log"
 public let daemonErrLogPath = "/tmp/emigre.err.log"
 // Hotkeys come back on their own after this, even if the app never asks.
@@ -25,7 +25,7 @@ public struct DaemonStatus: Codable, Equatable {
 	public var version: String
 	public var pid: Int32
 	public var startedAt: Date
-	// Both are read by emigred itself, since the grants belong to its binary.
+	// Both are read by EmigreDaemon itself, since the grants belong to its binary.
 	public var accessibility: Bool
 	public var inputMonitoring: Bool
 	public var tap: TapState

@@ -27,7 +27,7 @@ struct AppearanceView: View {
 
 	var body: some View {
 		PaneScroll {
-			DVSection("Theme", footer: "Changes show at once; Save writes them to config.json under \"theme\". emigred ignores this section.") {
+			DVSection("Theme", footer: "Changes show at once; Save writes them to config.json under \"theme\". EmigreDaemon ignores this section.") {
 				DVPicker("Preset", selection: Binding(get: { config.themePreset }, set: { config.selectThemePreset($0) }),
 					options: presetOptions,
 					help: "Chooses a color theme. A named preset writes all nine colors into config.json so each can be changed; System writes only the name and follows the macOS appearance.",

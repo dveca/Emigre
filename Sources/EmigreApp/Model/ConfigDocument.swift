@@ -88,7 +88,7 @@ final class ConfigDocument: ObservableObject {
 		externalChange = false
 		let signature = FileSignature.current()
 		guard signature != nil else {
-			// No file yet: start from the defaults emigred would write.
+			// No file yet: start from the defaults EmigreDaemon would write.
 			fileMissing = true
 			loadError = nil
 			let defaults = (try? JSONNode.parse(Data(initialConfigText().utf8))) ?? .object([], inline: false)
@@ -157,7 +157,7 @@ final class ConfigDocument: ObservableObject {
 		}
 	}
 
-	// A temporary file in the same folder, renamed over the old one: emigred and
+	// A temporary file in the same folder, renamed over the old one: EmigreDaemon and
 	// the Finder extension never see a half written file. A symlinked config.json
 	// stays a symlink; its target is replaced.
 	private func writeAtomically(_ text: String) throws {
@@ -191,7 +191,7 @@ final class ConfigDocument: ObservableObject {
 		var result = Validation()
 		let text = root.serialized()
 		if text.utf8.count > maxConfigBytes {
-			result.errors.append("The file would be larger than 64 KB, which emigred refuses.")
+			result.errors.append("The file would be larger than 64 KB, which EmigreDaemon refuses.")
 		}
 		do {
 			let parsed = try parseConfig(Data(text.utf8))

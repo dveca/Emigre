@@ -7,7 +7,7 @@
 set -euo pipefail
 
 LABEL="com.donveca.Emigre"
-BIN="/usr/local/bin/emigred"
+BIN="/usr/local/bin/EmigreDaemon"
 DOMAIN="gui/$(id -u)"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 OLD_LABEL="com.donveca.winzoom"
@@ -27,6 +27,8 @@ OLD_EXT_ID="com.dveca.DVDaemonFinder.FinderSync"
 DVD_LABEL="com.dveca.dvdaemon"
 DVD_PLIST="$HOME/Library/LaunchAgents/$DVD_LABEL.plist"
 DVD_BIN="/usr/local/bin/dvdaemon"
+# The daemon binary before it was renamed to EmigreDaemon.
+OLD_BIN="/usr/local/bin/emigred"
 DVD_APP="/Applications/DVDaemon.app"
 DVD_EXT_ID="com.dveca.DVDaemon.FinderSync"
 DVD_CONFIG_DIR="$HOME/.config/dvdaemon"
@@ -60,7 +62,7 @@ start_agent() {
 build() {
 	swift build -c release --package-path "$SRC_DIR"
 	BIN_DIR="$(swift build -c release --package-path "$SRC_DIR" --show-bin-path)"
-	BUILT="$BIN_DIR/emigred"
+	BUILT="$BIN_DIR/EmigreDaemon"
 }
 
 # Assembles and signs Emigre.app and its extension, inside first. The staging
@@ -159,6 +161,7 @@ full_install() {
 	quit_app
 	stop_agent "$LABEL"
 	sudo install -m 755 -o root -g wheel "$BUILT" "$BIN"
+	[ ! -e "$OLD_BIN" ] || sudo rm -f "$OLD_BIN"
 	# An ad-hoc signature changes on every rebuild, so permissions must be re-added.
 	# A certificate in the login keychain is not visible to root, so sign a copy.
 	if [ "$SIGN_IDENTITY" = "-" ]; then
@@ -193,7 +196,7 @@ Installed and started. Finish setup:
 	2. System Settings > Privacy & Security > Device Control and Data Access
 		(called Accessibility before macOS 27)
 	3. System Settings > Privacy & Security > Input Monitoring
-	Enable emigred in BOTH (remove an old emigred entry first). If it is not
+	Enable EmigreDaemon in BOTH (remove an old emigred entry first). If it is not
 	listed, click "+", press Cmd+Shift+G and enter $BIN
 	4. Click Restart in Emigre.app (or: launchctl kickstart -k $DOMAIN/$LABEL)
 Finder menu: right-click empty space in a Finder window.
@@ -228,7 +231,8 @@ uninstall() {
 		sudo rm -f "$BIN"
 		echo "Removed $BIN."
 	fi
-	echo "Uninstalled. Remove emigred from Device Control and Data Access and Input Monitoring in System Settings."
+	[ ! -e "$OLD_BIN" ] || sudo rm -f "$OLD_BIN"
+	echo "Uninstalled. Remove EmigreDaemon from Device Control and Data Access and Input Monitoring in System Settings."
 }
 
 [ "$(id -u)" -ne 0 ] || die "run without sudo; the script asks for it when needed"

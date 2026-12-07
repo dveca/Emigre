@@ -6,7 +6,7 @@ struct HotkeysView: View {
 
 	var body: some View {
 		PaneScroll {
-			Hint("A hotkey's keys are swallowed globally while it is on. Shortcuts need Control, Option or Command. While you record one, emigred pauses its hotkeys so the keys reach this window.")
+			Hint("A hotkey's keys are swallowed globally while it is on. Shortcuts need Control, Option or Command. While you record one, EmigreDaemon pauses its hotkeys so the keys reach this window.")
 			DVSection("Built-in Hotkeys") {
 				ForEach(Array(HotkeyAction.allCases.enumerated()), id: \.element) { index, action in
 					if index > 0 {
@@ -92,7 +92,7 @@ private struct CustomHotkeySection: View {
 			}
 			DVTextField("Command", text: Binding(get: { value.command }, set: { text in update { $0.command = text } }),
 				prompt: "open -na Terminal", layout: .stacked, monospaced: true,
-				help: "The shell command to run, for example open -na Terminal. emigred does not wait for it to finish.",
+				help: "The shell command to run, for example open -na Terminal. EmigreDaemon does not wait for it to finish.",
 				caption: "Runs with /bin/zsh -c in your home folder")
 			HStack(spacing: 12) {
 				DVButton("Move Up", systemImage: "arrow.up", help: "Moves this entry up in config.json.",

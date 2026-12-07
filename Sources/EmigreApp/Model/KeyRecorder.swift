@@ -1,9 +1,9 @@
 import AppKit
 
 // Captures one shortcut from this app's own key events. While it records,
-// emigred's hotkeys are paused, or pressing an existing shortcut would trigger
+// EmigreDaemon's hotkeys are paused, or pressing an existing shortcut would trigger
 // it instead of being captured. They resume on finish, after 30 s, or if the
-// app quits (emigred resumes them when the connection drops).
+// app quits (EmigreDaemon resumes them when the connection drops).
 @MainActor
 final class KeyRecorder: ObservableObject {
 	@Published private(set) var activeID: String?

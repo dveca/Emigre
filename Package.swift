@@ -11,13 +11,13 @@ let package = Package(
 	platforms: [.macOS(.v14)],
 	targets: [
 		.target(name: "EmigreShared"),
-		// The headless LaunchAgent, installed as /usr/local/bin/emigred.
+		// The headless LaunchAgent, installed as /usr/local/bin/EmigreDaemon.
 		.executableTarget(
-			name: "emigred",
+			name: "EmigreDaemon",
 			dependencies: ["EmigreShared"],
 			linkerSettings: [
 				.unsafeFlags(["-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__info_plist",
-					"-Xlinker", root + "/Bundles/emigred/Info.plist"])
+					"-Xlinker", root + "/Bundles/EmigreDaemon/Info.plist"])
 			]),
 		// The Finder Sync extension. install.sh assembles and signs the bundle.
 		.executableTarget(
@@ -30,7 +30,7 @@ let package = Package(
 					"-Xlinker", "-application_extension"])
 			]),
 		// Emigre.app. Not named "Emigre": on a case-insensitive volume that
-		// binary would collide with "emigred" in the build folder. install.sh
+		// product name would be confusing next to the daemon. install.sh
 		// copies it to Contents/MacOS/Emigre.
 		.executableTarget(
 			name: "EmigreApp",

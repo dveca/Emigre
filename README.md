@@ -2,13 +2,13 @@
 
 macOS background utility. Replaces WinZoom. Two parts that are kept apart:
 
-- **`emigred`** (`/usr/local/bin/emigred`, LaunchAgent `com.donveca.Emigre`): the
+- **`EmigreDaemon`** (`/usr/local/bin/EmigreDaemon`, LaunchAgent `com.donveca.Emigre`): the
 	headless service that does all the work. It keeps running whether or not the app is open.
 - **`Emigre.app`** (`/Applications/Emigre.app`): the Settings and Control Center
 	window, and the host of the Finder extension. Closing it quits it; nothing stays in
 	the Dock or the menu bar, and the service and the Finder menu keep working.
 
-What emigred does:
+What EmigreDaemon does:
 
 - **Scroll zoom**: Control + scroll sends Cmd +/-. Apps in `excludedBundleIDs` (REAPER) are untouched.
 - **Hotkeys**: Ctrl+Opt+Cmd+S opens System Settings; Ctrl+Opt+Cmd+Q quits all regular apps
@@ -24,7 +24,7 @@ Needs macOS 14 or later and the Command Line Tools.
 ```
 
 Then open Emigre.app. Its Status pane shows each permission with a button that
-opens the right System Settings pane. Enable `/usr/local/bin/emigred` under
+opens the right System Settings pane. Enable `/usr/local/bin/EmigreDaemon` under
 Privacy & Security > **Device Control and Data Access** (called Accessibility before
 macOS 27) and **Input Monitoring**, then click Restart. After a rebuild, remove and
 re-add both entries (see "Permissions and limits").
@@ -45,29 +45,29 @@ The agent restarts after a failure, not after a clean exit.
 - **Status**: master On/Off switch (`launchctl enable` + `bootstrap` / `disable` +
 	`bootout`; nothing is uninstalled and permissions are kept), Restart
 	(`launchctl kickstart -k`), Uninstall..., and live checks for Device Control and Data
-	Access, Input Monitoring, the Finder extension, the event tap and the config file. emigred reports
+	Access, Input Monitoring, the Finder extension, the event tap and the config file. EmigreDaemon reports
 	its own permissions over the `com.donveca.Emigre.control` XPC service, which accepts
 	only the installed app.
 - **Scroll Zoom**, **Hotkeys**, **Finder Menu**: editors for `config.json`. Each has its
 	own on/off switch at the top (`zoom.enabled`, `hotkeys.enabled`, `finder.enabled`);
 	while it is off, the settings below stay visible but dimmed. Every control has a
-	tooltip and a hint. Hotkeys are recorded by pressing them; emigred pauses its own
+	tooltip and a hint. Hotkeys are recorded by pressing them; EmigreDaemon pauses its own
 	hotkeys while you record (at most 60 seconds).
 - **Appearance**: the color theme (see "Theme").
-- **Diagnostics**: open the logs and the config, run `emigred --check-config`.
+- **Diagnostics**: open the logs and the config, run `EmigreDaemon --check-config`.
 
 Cmd+1 to Cmd+6 switch panes. Edits are saved with File > Save (Cmd+S) or dropped with
 Revert; File > Reload from Disk (Cmd+R) reads the file again (it asks first if you have
 unsaved changes). Saving changes only the keys
 you edited: key order, unknown keys and the layout of the file are kept. The app checks
-the file with emigred's own parser first, refuses duplicate shortcuts, and then shows
-whether emigred applied it. If another program changed the file meanwhile, it asks
+the file with EmigreDaemon's own parser first, refuses duplicate shortcuts, and then shows
+whether EmigreDaemon applied it. If another program changed the file meanwhile, it asks
 which version to keep.
 
 ## Config
 
 `~/.config/emigre/config.json`, reloaded within a second of a save. Invalid files are
-rejected as a whole and the previous settings stay. Check with `emigred --check-config`.
+rejected as a whole and the previous settings stay. Check with `EmigreDaemon --check-config`.
 
 `zoom.enabled` turns scroll zoom on or off; `hotkeys.enabled` (default true) turns
 every hotkey off at once without changing them. Each hotkey has `enabled`, `keyCode`, and
@@ -93,7 +93,7 @@ and logged. Restarting the agent may stop commands that are still running.
 ## Finder menu
 
 The sandboxed Finder Sync extension lives in `Emigre.app/Contents/PlugIns`. It sends
-actions to the emigred agent over XPC; launchd starts the agent if needed.
+actions to the EmigreDaemon agent over XPC; launchd starts the agent if needed.
 
 - **New File**: txt, md, rtf, sh, lua, swift, Word Document (.docx, only while Microsoft
 	Word is installed), and every regular file in `~/.config/emigre/templates/` (for
@@ -156,7 +156,7 @@ front. To turn one on, add it under `hotkeys` (or use the Hotkeys pane):
 
 - Device Control and Data Access (Privacy & Security; called Accessibility before
 	macOS 27) is needed for the event tap, to start renaming and to toggle hidden files.
-- macOS may ask once to let emigred use Desktop, Documents, Downloads or other
+- macOS may ask once to let EmigreDaemon use Desktop, Documents, Downloads or other
 	volumes, and (for hotkeys) to control Finder.
 - With ad-hoc signing these grants reset on every rebuild. With a certificate:
 	`EMIGRE_SIGN_IDENTITY="Apple Development: ..." ./install.sh`
@@ -169,7 +169,7 @@ front. To turn one on, add it under `hotkeys` (or use the Hotkeys pane):
 
 ### Reliability
 
-emigred re-enables its event tap at once when macOS disables it (timeout or user
+EmigreDaemon re-enables its event tap at once when macOS disables it (timeout or user
 input), checks it after sleep, screen wake and a switch back to your login session, and
 every 10 seconds. A tap that cannot be recovered makes it exit, and launchd starts a
 fresh process.
@@ -177,7 +177,7 @@ fresh process.
 ## Theme
 
 Emigre.app is dark by default. The optional `theme` section picks a preset and may
-override any of nine colors (`#RRGGBB` or `#RRGGBBAA`). emigred ignores it, and a bad
+override any of nine colors (`#RRGGBB` or `#RRGGBBAA`). EmigreDaemon ignores it, and a bad
 value only produces a warning:
 
 ```json
@@ -208,4 +208,4 @@ comes from the preset.
 
 ## Adding a handler
 
-See `Sources/emigred/Core/EventHandler.swift`.
+See `Sources/EmigreDaemon/Core/EventHandler.swift`.

@@ -34,8 +34,8 @@ enum DaemonState: Equatable {
 	var detail: String {
 		switch self {
 		case .unknown: return "Asking launchd about \(daemonLabel)."
-		case .notInstalled: return "Run ./install.sh in the Emigre source folder to install emigred."
-		case .running(let pid): return "emigred is running (pid \(pid)). Closing this window does not stop it."
+		case .notInstalled: return "Run ./install.sh in the Emigre source folder to install EmigreDaemon."
+		case .running(let pid): return "EmigreDaemon is running (pid \(pid)). Closing this window does not stop it."
 		case .loaded: return "Loaded in launchd; it starts on demand."
 		case .stopped: return "Installed but not loaded. Turn it on to start it."
 		case .disabled: return "Turned off. Zoom, hotkeys and Finder menu actions are inactive until you turn it on."
@@ -157,7 +157,7 @@ final class DaemonController: ObservableObject {
 				await sleep(0.5)
 			}
 			if await isLoaded() {
-				return (false, "emigred did not stop within 10 seconds.")
+				return (false, "EmigreDaemon did not stop within 10 seconds.")
 			}
 			// Without the daemon the menu items could not do anything.
 			_ = await ProcessRunner.run(ProcessRunner.pluginkit, ["-e", "ignore", "-i", finderExtensionID])
@@ -166,12 +166,12 @@ final class DaemonController: ObservableObject {
 	}
 
 	func restart() async {
-		await perform("Restarting emigred...") {
+		await perform("Restarting EmigreDaemon...") {
 			guard await isLoaded() else {
 				return (false, "Emigre is off. Turn it on instead.")
 			}
 			let result = await ProcessRunner.run(ProcessRunner.launchctl, ["kickstart", "-k", service])
-			return result.ok ? (true, "emigred restarted.") : (false, "launchctl kickstart failed: \(result.text)")
+			return result.ok ? (true, "EmigreDaemon restarted.") : (false, "launchctl kickstart failed: \(result.text)")
 		}
 	}
 
@@ -185,7 +185,7 @@ final class DaemonController: ObservableObject {
 				if !(await isLoaded()) { break }
 				await sleep(0.5)
 			}
-			report.append(await isLoaded() ? "FAILED: emigred is still loaded" : "Stopped emigred")
+			report.append(await isLoaded() ? "FAILED: EmigreDaemon is still loaded" : "Stopped EmigreDaemon")
 			// Clears a "disabled" override, so a later install starts normally.
 			_ = await ProcessRunner.run(ProcessRunner.launchctl, ["enable", service])
 			report.append("Cleared the launchctl disable override")

@@ -31,7 +31,7 @@ struct FinderMenuView: View {
 					help: "Adds a New Link submenu that asks for a file or folder and creates a symlink or alias to it. Written as finder.newLink.",
 					caption: "Pick a target, then make a symlink or alias")
 				DVToggle("Toggle Hidden Files", isOn: config.boolBinding(["finder", "toggleHiddenFiles"]) { true },
-					help: "Adds an item that shows or hides hidden files, by sending Finder its own Cmd+Shift+. shortcut. Needs Device Control and Data Access for emigred.",
+					help: "Adds an item that shows or hides hidden files, by sending Finder its own Cmd+Shift+. shortcut. Needs Device Control and Data Access for EmigreDaemon.",
 					caption: "Same as Cmd+Shift+. in Finder")
 			}
 		}
@@ -81,7 +81,7 @@ struct FinderMenuView: View {
 					caption: "Not in the menu")
 			}
 			DVToggle("Rename after creating", isOn: config.boolBinding(["finder", "newFile", "renameAfterCreate"]) { true },
-				help: "After a file is created, Finder selects it and starts editing its name, as if you pressed Return. Needs Device Control and Data Access for emigred.",
+				help: "After a file is created, Finder selects it and starts editing its name, as if you pressed Return. Needs Device Control and Data Access for EmigreDaemon.",
 				caption: "Start editing the new file's name")
 			DVToggle("Executable scripts", isOn: config.boolBinding(["finder", "newFile", "executableScripts"]) { true },
 				help: "New .sh, .lua and .swift files get execute permission (mode 755) and a #! line.",
@@ -324,7 +324,7 @@ private struct OpenAppRow: View {
 			icon(nil)
 			VStack(alignment: .leading, spacing: 1) {
 				Text("Unknown entry").foregroundStyle(theme.primaryText)
-				Hint("Not understood by emigred; fix or remove it.")
+				Hint("Not understood by EmigreDaemon; fix or remove it.")
 			}
 		}
 	}

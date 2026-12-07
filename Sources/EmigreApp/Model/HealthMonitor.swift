@@ -10,7 +10,7 @@ enum ExtensionState {
 // active, after every lifecycle action and from the Refresh button.
 @MainActor
 final class HealthMonitor: ObservableObject {
-	// From emigred itself; nil when it is off or does not answer.
+	// From EmigreDaemon itself; nil when it is off or does not answer.
 	@Published private(set) var status: DaemonStatus?
 	@Published private(set) var statusMissing = false
 	@Published private(set) var extensionState: ExtensionState = .unknown

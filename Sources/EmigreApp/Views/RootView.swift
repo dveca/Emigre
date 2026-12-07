@@ -131,6 +131,7 @@ struct RootView: View {
 			.background(theme.window)
 		}
 		.environment(\.theme, theme)
+		.preferredColorScheme(theme.scheme)
 		.tint(theme.accent)
 		.background(WindowStyler(theme: theme))
 		.toolbar(removing: .sidebarToggle)
@@ -284,12 +285,12 @@ struct StatusHeader: View {
 			}
 			DVToggle("Enabled",
 				isOn: Binding(get: { daemon.state.isOn }, set: { model.setEnabled($0) }),
-				help: "On: launchctl enable + bootstrap starts emigred and the Finder extension. Off: launchctl disable + bootout stops both and keeps them off across restarts. Nothing is uninstalled and permissions are kept.",
+				help: "On: launchctl enable + bootstrap starts EmigreDaemon and the Finder extension. Off: launchctl disable + bootout stops both and keeps them off across restarts. Nothing is uninstalled and permissions are kept.",
 				caption: "Master switch")
 				.frame(width: 190)
 				.disabled(daemon.busy != nil || daemon.state == .notInstalled || daemon.state == .unknown)
 			DVButton("Restart", systemImage: "arrow.triangle.2.circlepath",
-				help: "Restarts emigred now (launchctl kickstart -k). Use it after granting Input Monitoring.",
+				help: "Restarts EmigreDaemon now (launchctl kickstart -k). Use it after granting Input Monitoring.",
 				caption: "kickstart -k") {
 				model.restart()
 			}
@@ -352,7 +353,7 @@ struct ConfigBanners: View {
 	}
 }
 
-// Unsaved changes, validation errors, and whether emigred applied the last save.
+// Unsaved changes, validation errors, and whether EmigreDaemon applied the last save.
 struct SaveBar: View {
 	@EnvironmentObject private var model: AppModel
 	@EnvironmentObject private var config: ConfigDocument
@@ -367,17 +368,17 @@ struct SaveBar: View {
 			return (.bad, "Cannot save: \(first)\(more)")
 		}
 		if config.isDirty || config.fileMissing {
-			return (.warning, "Unsaved changes. emigred applies them about a second after you save.")
+			return (.warning, "Unsaved changes. EmigreDaemon applies them about a second after you save.")
 		}
 		switch config.applyState {
 		case .none: return (.ok, "Saved.")
-		case .waiting: return (.unknown, "Saved. Waiting for emigred to apply it...")
+		case .waiting: return (.unknown, "Saved. Waiting for EmigreDaemon to apply it...")
 		case .applied(let warnings):
-			return warnings == 0 ? (.ok, "Saved and applied by emigred.")
-				: (.warning, "Saved and applied by emigred with \(warnings) warning(s); see Diagnostics.")
-		case .rejected(let reason): return (.bad, "Saved, but emigred rejected it: \(reason). It keeps the previous settings.")
+			return warnings == 0 ? (.ok, "Saved and applied by EmigreDaemon.")
+				: (.warning, "Saved and applied by EmigreDaemon with \(warnings) warning(s); see Diagnostics.")
+		case .rejected(let reason): return (.bad, "Saved, but EmigreDaemon rejected it: \(reason). It keeps the previous settings.")
 		case .daemonOff: return (.warning, "Saved. Emigre is off, so it applies when you turn it on.")
-		case .noAnswer: return (.warning, "Saved. emigred did not confirm it; check the error log.")
+		case .noAnswer: return (.warning, "Saved. EmigreDaemon did not confirm it; check the error log.")
 		}
 	}
 

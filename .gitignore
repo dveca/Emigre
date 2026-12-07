@@ -9,7 +9,7 @@ xcuserdata/
 *.dSYM/
 
 # Local binaries
-/emigred
+/EmigreDaemon
 *.o
 
 # Local config and secrets

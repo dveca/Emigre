@@ -6,7 +6,7 @@ private func node(_ text: String) throws -> JSONNode {
 	try JSONNode.parse(Data(text.utf8))
 }
 
-// The file emigred writes on first run is valid, has no warnings, and survives
+// The file EmigreDaemon writes on first run is valid, has no warnings, and survives
 // a round trip unchanged.
 @Test func defaultFileIsValidAndRoundTrips() throws {
 	let text = initialConfigText()

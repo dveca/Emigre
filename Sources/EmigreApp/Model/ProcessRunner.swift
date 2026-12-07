@@ -24,7 +24,7 @@ private final class Box<Value>: @unchecked Sendable {
 }
 
 // Runs a command line tool off the main thread. Used for launchctl, pluginkit,
-// osascript and emigred --check-config; never through a shell.
+// osascript and EmigreDaemon --check-config; never through a shell.
 enum ProcessRunner {
 	static let launchctl = "/bin/launchctl"
 	static let pluginkit = "/usr/bin/pluginkit"

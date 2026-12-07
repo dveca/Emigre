@@ -279,6 +279,7 @@ struct DVPicker<Value: Hashable>: View {
 	let help: String
 	let caption: String
 	@Environment(\.theme) private var theme
+	@Environment(\.colorScheme) private var colorScheme
 
 	init(_ title: String, selection: Binding<Value>, options: [DVPickerOption<Value>], segmented: Bool = false,
 		help: String, caption: String) {
@@ -299,6 +300,9 @@ struct DVPicker<Value: Hashable>: View {
 		}
 		.labelsHidden()
 		.tint(theme.accent)
+		// The menu button draws its label from the SwiftUI scheme, not the
+		// window appearance, so a light theme needs it set here too.
+		.environment(\.colorScheme, theme.scheme ?? colorScheme)
 		.help(help)
 		if segmented {
 			base.pickerStyle(.segmented).fixedSize()
