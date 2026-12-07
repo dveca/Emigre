@@ -1,3 +1,5 @@
+// Role: An order-preserving JSON parser and writer, so edits keep the file layout.
+
 import Foundation
 
 // An order-preserving JSON tree, used by Emigre.app to edit config.json in

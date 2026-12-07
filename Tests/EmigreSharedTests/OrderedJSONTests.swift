@@ -1,3 +1,5 @@
+// Role: Tests for the ordered JSON parser and the default config file.
+
 import Foundation
 import Testing
 @testable import EmigreShared

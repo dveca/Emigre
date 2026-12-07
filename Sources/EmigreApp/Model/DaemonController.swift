@@ -1,3 +1,5 @@
+// Role: Manages the LaunchAgent through launchctl: state, start, stop, restart.
+
 import AppKit
 import EmigreShared
 
@@ -43,7 +45,9 @@ enum DaemonState: Equatable {
 	}
 }
 
-// Reads and changes the LaunchAgent with launchctl, always off the main thread.
+/// Reads and changes the LaunchAgent with launchctl, always off the main thread.
+/// Turning it off uses launchctl disable + bootout so it stays off across
+/// restarts; turning it on enables and bootstraps it again.
 @MainActor
 final class DaemonController: ObservableObject {
 	@Published private(set) var state: DaemonState = .unknown
@@ -60,10 +64,12 @@ final class DaemonController: ObservableObject {
 	}
 	let plistPath = realHomeDirectory() + "/Library/LaunchAgents/\(daemonLabel).plist"
 
+	/// Re-reads the LaunchAgent state and publishes it.
 	func refresh() async {
 		state = await detect()
 	}
 
+	/// - Returns: Whether the agent is missing, disabled, loaded or running (with its pid).
 	private func detect() async -> DaemonState {
 		let files = FileManager.default
 		guard files.isExecutableFile(atPath: daemonBinaryPath), files.fileExists(atPath: plistPath) else {
@@ -109,6 +115,7 @@ final class DaemonController: ObservableObject {
 	}
 
 	// Option A: enable + bootstrap. Also re-enables the Finder extension.
+	/// Enables and bootstraps the agent and the Finder extension.
 	func turnOn() async {
 		await perform("Turning Emigre on...") {
 			guard FileManager.default.fileExists(atPath: plistPath) else {
@@ -144,6 +151,7 @@ final class DaemonController: ObservableObject {
 	}
 
 	// Option A: disable + bootout. Nothing is uninstalled; permissions are kept.
+	/// Disables and boots out the agent and the Finder extension; nothing is uninstalled.
 	func turnOff() async {
 		await perform("Turning Emigre off...") {
 			let disabled = await ProcessRunner.run(ProcessRunner.launchctl, ["disable", service])
@@ -165,6 +173,8 @@ final class DaemonController: ObservableObject {
 		}
 	}
 
+	/// Restarts the agent with launchctl kickstart -k, for example after the user
+	/// grants Input Monitoring (macOS applies it only to a new process).
 	func restart() async {
 		await perform("Restarting EmigreDaemon...") {
 			guard await isLoaded() else {
@@ -176,6 +186,8 @@ final class DaemonController: ObservableObject {
 	}
 
 	// Removes everything install.sh put in place. Returns one line per step.
+	/// Removes the agent, extension registration, config folder, binary and app.
+	/// - Returns: One report line per step.
 	func uninstall() async -> [String] {
 		var report: [String] = []
 		await perform("Uninstalling Emigre...") {

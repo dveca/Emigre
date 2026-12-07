@@ -1,3 +1,5 @@
+// Role: The Hotkeys pane: built-in and custom global shortcuts.
+
 import EmigreShared
 import SwiftUI
 

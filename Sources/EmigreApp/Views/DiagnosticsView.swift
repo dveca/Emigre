@@ -1,3 +1,5 @@
+// Role: The Diagnostics pane: logs, config file and config check.
+
 import AppKit
 import EmigreShared
 import SwiftUI

@@ -1,3 +1,6 @@
+// Role: Runs helper processes (launchctl, osascript, EmigreDaemon --check-config)
+//	without a shell and returns their output.
+
 import Foundation
 
 struct ProcessResult {

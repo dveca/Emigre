@@ -1,3 +1,5 @@
+// Role: Collects the daemon status and permission state shown on the Status pane.
+
 import EmigreShared
 import FinderSync
 import Foundation

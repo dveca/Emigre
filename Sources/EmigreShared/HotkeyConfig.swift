@@ -1,3 +1,5 @@
+// Role: The hotkeys section of config.json: parsing, validation and conflict checks.
+
 import CoreGraphics
 import Foundation
 

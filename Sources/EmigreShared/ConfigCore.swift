@@ -1,3 +1,5 @@
+// Role: Config file location and shared parsing helpers.
+
 import Foundation
 
 // The real home folder. NSHomeDirectory() is the container inside the sandbox.

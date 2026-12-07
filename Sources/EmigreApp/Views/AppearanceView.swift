@@ -1,3 +1,5 @@
+// Role: The Appearance pane: theme preset picker, preset cards and color fields.
+
 import EmigreShared
 import SwiftUI
 

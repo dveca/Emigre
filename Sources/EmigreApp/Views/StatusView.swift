@@ -1,3 +1,5 @@
+// Role: The Status pane: daemon state and privacy permission checks.
+
 import AppKit
 import EmigreShared
 import FinderSync

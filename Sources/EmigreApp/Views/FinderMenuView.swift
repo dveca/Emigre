@@ -1,3 +1,5 @@
+// Role: The Finder Menu pane: new file types, Open Here targets and options.
+
 import AppKit
 import EmigreShared
 import SwiftUI

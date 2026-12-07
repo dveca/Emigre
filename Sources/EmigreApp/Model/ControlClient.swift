@@ -1,3 +1,5 @@
+// Role: XPC client that talks to the daemon over the control Mach service.
+
 import EmigreShared
 import Foundation
 
@@ -21,6 +23,8 @@ private final class Once: @unchecked Sendable {
 // Talks to EmigreDaemon over com.donveca.Emigre.control. One connection is kept
 // while the app runs, so EmigreDaemon notices at once when the app goes away (and
 // resumes hotkeys that were paused for the shortcut recorder).
+/// Talks to the daemon over its control Mach service. One connection is kept
+/// while the app runs so the daemon sees at once when the app goes away.
 final class ControlClient: @unchecked Sendable {
 	private let lock = NSLock()
 	private var connection: NSXPCConnection?
@@ -49,6 +53,7 @@ final class ControlClient: @unchecked Sendable {
 		lock.unlock()
 	}
 
+	/// Closes the connection, which also resumes hotkeys the daemon had paused.
 	func invalidate() {
 		lock.lock()
 		let old = connection
@@ -58,11 +63,15 @@ final class ControlClient: @unchecked Sendable {
 	}
 
 	// nil when EmigreDaemon is off, too old to have the service, or does not answer in 2 s.
+	/// - Returns: The daemon status, or `nil` if it is off or does not answer in 2 s.
 	func status() async -> DaemonStatus? {
 		decode(await call { proxy, reply in proxy.status(reply: reply) })
 	}
 
 	@discardableResult
+	/// Pauses the daemon's hotkeys while a shortcut is recorded.
+	/// - Parameter seconds: How long to pause; 0 resumes at once.
+	/// - Returns: The new status, or `nil` if the daemon did not answer.
 	func suspendHotkeys(_ seconds: Int) async -> DaemonStatus? {
 		decode(await call { proxy, reply in proxy.suspendHotkeys(seconds, reply: reply) })
 	}

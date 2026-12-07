@@ -1,3 +1,5 @@
+// Role: The finder section of config.json: file types, Open Here targets, options.
+
 import AppKit
 
 public enum NewFileType: String, CaseIterable, Codable {

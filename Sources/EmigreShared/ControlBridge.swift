@@ -1,3 +1,5 @@
+// Role: XPC protocol between Emigre.app and the daemon.
+
 import Foundation
 
 // XPC contract between Emigre.app and the EmigreDaemon LaunchAgent. The service
@@ -10,17 +12,24 @@ public let daemonErrLogPath = "/tmp/emigre.err.log"
 // Hotkeys come back on their own after this, even if the app never asks.
 public let maxHotkeySuspendSeconds = 60
 
+/// What Emigre.app may ask of the daemon. Data is JSON because XPC reply blocks
+/// need Objective-C types.
 @objc public protocol DaemonControl {
-	// Replies with a JSON encoded DaemonStatus.
+	/// - Parameter reply: Receives a JSON encoded DaemonStatus.
 	func status(reply: @escaping (Data) -> Void)
-	// 0 resumes at once. Replies with a JSON encoded DaemonStatus.
+	/// Pauses hotkeys while a shortcut is recorded.
+	/// - Parameters:
+	///   - seconds: How long to pause; 0 resumes at once.
+	///   - reply: Receives a JSON encoded DaemonStatus.
 	func suspendHotkeys(_ seconds: Int, reply: @escaping (Data) -> Void)
 }
 
+/// The health of the event tap.
 public enum TapState: String, Codable {
 	case running, disabled, missing
 }
 
+/// A snapshot of the daemon for the Status pane.
 public struct DaemonStatus: Codable, Equatable {
 	public var version: String
 	public var pid: Int32

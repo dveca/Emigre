@@ -1,3 +1,5 @@
+// Role: The window: sidebar, panes, save bar and the AppKit window styling.
+
 import AppKit
 import EmigreShared
 import SwiftUI
@@ -220,6 +222,10 @@ private struct PaneHeader: View {
 // Window chrome that SwiftUI does not reach: the titlebar takes the theme's
 // canvas color, content never slides under it, and the window (and its sheets
 // and alerts) uses the theme's light or dark appearance.
+/// Applies theme.scheme to the AppKit side. SwiftUI's preferredColorScheme and
+/// NSAppearance are separate: the first drives SwiftUI-drawn control labels,
+/// the second drives the window frame, sheets and alerts. Both must follow the
+/// theme or one of them keeps the system look.
 private struct WindowStyler: NSViewRepresentable {
 	let theme: Theme
 
@@ -243,6 +249,8 @@ private final class StylerView: NSView {
 		apply()
 	}
 
+	/// Sets the app and window appearance, then the titlebar and canvas color.
+	/// NSApp.appearance is set too so alerts and sheets match the theme.
 	func apply() {
 		let appearance = appearanceName.flatMap(NSAppearance.init(named:))
 		NSApp.appearance = appearance

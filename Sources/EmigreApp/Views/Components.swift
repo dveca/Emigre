@@ -1,3 +1,5 @@
+// Role: Themed building blocks (DV views) shared by every pane.
+
 import AppKit
 import EmigreShared
 import SwiftUI

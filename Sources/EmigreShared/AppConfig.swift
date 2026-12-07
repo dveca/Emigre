@@ -1,3 +1,5 @@
+// Role: The whole config.json as one value: one property per section.
+
 import Foundation
 
 // One property per handler section.

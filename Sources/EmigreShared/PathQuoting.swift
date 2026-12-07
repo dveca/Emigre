@@ -1,3 +1,5 @@
+// Role: Shell quoting helper shared by the daemon and the app.
+
 // Single-quoted for POSIX shells: safe for every character.
 public func shellQuoted(_ path: String) -> String {
 	"'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'"

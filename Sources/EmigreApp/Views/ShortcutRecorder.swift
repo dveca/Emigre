@@ -1,3 +1,5 @@
+// Role: A control that records a shortcut by pressing keys.
+
 import SwiftUI
 
 // Click, then press keys: captures keyCode + modifiers through KeyRecorder.

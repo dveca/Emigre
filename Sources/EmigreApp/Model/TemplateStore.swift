@@ -1,3 +1,5 @@
+// Role: Reads and writes the file templates used by the Finder New File menu.
+
 import AppKit
 import EmigreShared
 

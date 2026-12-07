@@ -1,3 +1,7 @@
+// Role: Entry point of EmigreDaemon, the headless LaunchAgent. Parses command line
+//	options, loads config.json, starts the event tap, the config watcher and the
+//	XPC listeners, then runs the main run loop.
+
 import EmigreShared
 import AppKit
 import ApplicationServices

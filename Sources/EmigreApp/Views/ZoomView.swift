@@ -1,3 +1,5 @@
+// Role: The Zoom pane: scroll zoom settings.
+
 import AppKit
 import EmigreShared
 import SwiftUI

@@ -1,3 +1,5 @@
+// Role: Asks Finder (via Apple events) which folder its front window shows.
+
 import AppKit
 import ApplicationServices
 

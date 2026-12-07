@@ -1,3 +1,6 @@
+// Role: Entry point of Emigre.app, the Control Center. A regular app while its window
+//	is open; closing the window leaves the daemon running.
+
 import AppKit
 import SwiftUI
 

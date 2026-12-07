@@ -1,3 +1,6 @@
+// Role: The editable model of config.json: an ordered JSON tree plus validation,
+//	atomic saving and the theme accessors. Every pane edits this object.
+
 import EmigreShared
 import Foundation
 import SwiftUI

@@ -1,3 +1,5 @@
+// Role: Tests for themes, hotkey conflicts and other config polish.
+
 import AppKit
 import Foundation
 import Testing

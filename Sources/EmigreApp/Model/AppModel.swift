@@ -1,3 +1,5 @@
+// Role: App-wide state: saving, waiting for the daemon to apply a save, uninstall.
+
 import AppKit
 import EmigreShared
 

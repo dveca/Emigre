@@ -1,3 +1,5 @@
+// Role: Maps key codes to readable names for the hotkey UI.
+
 import Carbon.HIToolbox
 import EmigreShared
 import Foundation

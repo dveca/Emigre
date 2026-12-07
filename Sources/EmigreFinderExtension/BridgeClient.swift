@@ -1,3 +1,5 @@
+// Role: XPC client the sandboxed extension uses to reach the daemon.
+
 import AppKit
 import EmigreShared
 

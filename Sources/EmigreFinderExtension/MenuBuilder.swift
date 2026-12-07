@@ -1,3 +1,5 @@
+// Role: Builds the Finder context menu from the finder section of config.json.
+
 import AppKit
 import EmigreShared
 

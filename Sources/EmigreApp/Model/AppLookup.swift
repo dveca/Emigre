@@ -1,3 +1,5 @@
+// Role: Finds installed apps by bundle ID or name for the Open Here menu.
+
 import AppKit
 import EmigreShared
 import UniformTypeIdentifiers

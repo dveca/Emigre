@@ -1,8 +1,11 @@
+// Role: Matches global hotkeys against key events and runs the bound action.
+
 import EmigreShared
 import AppKit
 import CoreGraphics
 
-// Global shortcuts. The matching keyDown is swallowed.
+/// Global shortcuts. The matching keyDown is swallowed so the frontmost app
+/// never sees a shortcut that Emigre owns.
 final class HotkeyHandler: EventHandler {
 	let eventTypes: [CGEventType] = [.keyDown]
 	private var config = HotkeyConfig()
@@ -10,14 +13,19 @@ final class HotkeyHandler: EventHandler {
 	// Set while Emigre.app records a shortcut, so the keys reach the app.
 	private var suspendedUntil: DispatchTime?
 
+	/// - Parameter finder: The Finder actions that hotkeys can trigger.
 	init(finder: FinderActions) {
 		self.finder = finder
 	}
 
+	/// Takes the hotkeys section of a new config.
+	/// - Parameter appConfig: The validated configuration just loaded.
 	func apply(_ appConfig: AppConfig) {
 		config = appConfig.hotkeys
 	}
 
+	/// `true` while Emigre.app is recording a shortcut. Expires by itself so a
+	/// crashed app cannot leave the hotkeys off.
 	var isSuspended: Bool {
 		guard let until = suspendedUntil else { return false }
 		if DispatchTime.now() < until { return true }
@@ -25,13 +33,20 @@ final class HotkeyHandler: EventHandler {
 		return false
 	}
 
-	// 0 resumes at once. Never longer than maxHotkeySuspendSeconds.
+	/// Pauses or resumes hotkeys.
+	/// - Parameter seconds: How long to pause; 0 resumes at once. Clamped to
+	///   `maxHotkeySuspendSeconds`.
 	func suspend(seconds: Int) {
 		let clamped = min(max(seconds, 0), maxHotkeySuspendSeconds)
 		suspendedUntil = clamped == 0 ? nil : .now() + .seconds(clamped)
 		log(clamped == 0 ? "hotkeys resumed" : "hotkeys suspended for \(clamped) s (recording a shortcut)")
 	}
 
+	/// Matches a key-down against the built-in and custom hotkeys.
+	/// - Parameters:
+	///   - type: The event type; always `.keyDown` here.
+	///   - event: The key event from the tap.
+	/// - Returns: `true` to swallow the event when a hotkey matched.
 	func handle(type: CGEventType, event: CGEvent) -> Bool {
 		if isSuspended || !config.enabled {
 			return false
@@ -62,7 +77,9 @@ final class HotkeyHandler: EventHandler {
 		return true
 	}
 
-	// Does not wait for the command, so neither input nor reloads are blocked.
+	/// Runs a custom hotkey's shell command. Does not wait for it, so neither
+	/// input nor config reloads are blocked.
+	/// - Parameter entry: The custom hotkey to run.
 	private func runCommand(_ entry: CustomHotkey) {
 		DispatchQueue.global(qos: .userInitiated).async {
 			let process = Process()
@@ -83,6 +100,8 @@ final class HotkeyHandler: EventHandler {
 		}
 	}
 
+	/// Runs a built-in action.
+	/// - Parameter action: Which action the matched hotkey is bound to.
 	private func perform(_ action: HotkeyAction) {
 		switch action {
 		case .openSystemSettings:
@@ -100,7 +119,7 @@ final class HotkeyHandler: EventHandler {
 		}
 	}
 
-	// Launches the app, or brings it forward if already running.
+	/// Launches System Settings, or brings it forward if already running.
 	private func openSystemSettings() {
 		let id = "com.apple.systempreferences"
 		guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else {
@@ -116,7 +135,8 @@ final class HotkeyHandler: EventHandler {
 		}
 	}
 
-	// terminate() is a polite quit, so apps with unsaved work still prompt.
+	/// Asks every regular app except Finder and the daemon to quit.
+	/// terminate() is a polite quit, so apps with unsaved work still prompt.
 	private func quitAllApps() {
 		for app in NSWorkspace.shared.runningApplications
 		where app.activationPolicy == .regular

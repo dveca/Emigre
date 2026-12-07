@@ -1,3 +1,5 @@
+// Role: The zoom section of config.json: parsing and validation.
+
 import Foundation
 
 // The "zoom" section of config.json. Shared so that Emigre.app validates a file

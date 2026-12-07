@@ -1,3 +1,5 @@
+// Role: File operations behind the Finder actions, shared with the sandboxed side.
+
 import Foundation
 
 // File operations behind the Finder actions. Nothing here overwrites a file.

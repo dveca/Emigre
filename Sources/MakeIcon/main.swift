@@ -1,3 +1,5 @@
+// Role: Build-time tool that draws the app icon PNGs for iconutil.
+
 import AppKit
 
 // Draws the Emigre app icon as vector paths and writes the PNG sizes of an

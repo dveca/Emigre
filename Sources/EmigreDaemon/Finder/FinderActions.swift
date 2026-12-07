@@ -1,3 +1,6 @@
+// Role: The Finder actions the daemon performs on behalf of the Finder extension and
+//	the hotkeys: new file, open here, copy path, toggle hidden files, and so on.
+
 import AppKit
 import ApplicationServices
 import EmigreShared

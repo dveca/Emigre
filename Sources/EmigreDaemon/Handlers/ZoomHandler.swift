@@ -1,12 +1,20 @@
+// Role: Turns Control + scroll into Command + = / Command + - keystrokes so apps
+//	zoom without the user holding Command.
+
 import EmigreShared
 import AppKit
 import CoreGraphics
 
-// Control + scroll wheel -> Cmd + Plus / Cmd + Minus for the frontmost app.
+/// Control + scroll wheel becomes Cmd + Plus / Cmd + Minus for the frontmost app.
+///
+/// Notched wheels zoom one step per notch. Continuous devices (trackpads, Magic
+/// Mouse) add up point deltas until `pointsPerStep` is reached, so a slow swipe
+/// does not fire a burst of zooms.
 final class ZoomHandler: EventHandler {
 	let eventTypes: [CGEventType] = [.scrollWheel]
 
 	// Virtual key codes are physical positions on the US ANSI layout.
+	// Cmd + '=' is the zoom-in shortcut apps share (Cmd + '+' needs Shift).
 	private let keyEqual: CGKeyCode = 24
 	private let keyMinus: CGKeyCode = 27
 	private var config = ZoomConfig()
@@ -14,18 +22,25 @@ final class ZoomHandler: EventHandler {
 	private var lastScrollNanos: UInt64 = 0
 	private var lastEmitNanos: UInt64 = 0
 
+	/// Takes the zoom section of a new config and drops any partial scroll.
+	/// - Parameter appConfig: The validated configuration just loaded.
 	func apply(_ appConfig: AppConfig) {
 		config = appConfig.zoom
 		reset()
 	}
 
-	// lastEmitNanos is kept so the debounce cannot be bypassed.
+	/// Forgets accumulated scroll. `lastEmitNanos` is kept on purpose so that
+	/// resetting (for example on every config reload) cannot bypass the debounce.
 	func reset() {
 		accumulator = 0
 		lastScrollNanos = 0
 	}
 
+	/// Posts one key down and key up with only Command held.
+	/// - Parameter keyCode: The virtual key code for `=` (zoom in) or `-` (zoom out).
 	private func postZoomKey(_ keyCode: CGKeyCode) {
+		// A private source keeps the synthetic keys independent of the real
+		// keyboard state, which still has Control held.
 		let source = CGEventSource(stateID: .privateState)
 		// Create both halves first so a key is never left stuck down.
 		guard let down = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: true),
@@ -41,7 +56,11 @@ final class ZoomHandler: EventHandler {
 		up.post(tap: .cgAnnotatedSessionEventTap)
 	}
 
-	// true swallows the event; false passes it on.
+	/// Decides whether a scroll event is a zoom gesture and, if so, emits keys.
+	/// - Parameters:
+	///   - type: The event type; always `.scrollWheel` for this handler.
+	///   - event: The scroll event from the tap.
+	/// - Returns: `true` to swallow the event, `false` to let it through.
 	func handle(type: CGEventType, event: CGEvent) -> Bool {
 		if !config.enabled {
 			reset()
@@ -89,6 +108,8 @@ final class ZoomHandler: EventHandler {
 		line *= sign
 		point *= sign
 
+		// Idle reset: a pause longer than idleResetMs starts a new gesture, so
+		// leftover points from an earlier swipe never cause a surprise zoom.
 		let now = DispatchTime.now().uptimeNanoseconds
 		if now - lastScrollNanos > UInt64(config.idleResetMs) * 1_000_000 {
 			accumulator = 0

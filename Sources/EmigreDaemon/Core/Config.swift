@@ -1,9 +1,13 @@
+// Role: Loads config.json for the daemon and reports validation results.
+
 import EmigreShared
 import Foundation
 
 let legacyConfigPath = NSHomeDirectory() + "/.config/winzoom/config.json"
 
-// Creates the file only if nothing is there. Never overwrites.
+/// Creates config.json (and the templates folder) only if nothing is there.
+/// Never overwrites. Zoom settings from the old winzoom file are carried over.
+/// - Returns: `true` if a config file exists afterwards.
 @discardableResult
 func createConfigIfMissing() -> Bool {
 	do {

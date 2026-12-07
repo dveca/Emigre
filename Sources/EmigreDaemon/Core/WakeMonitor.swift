@@ -1,16 +1,21 @@
+// Role: Re-arms the event tap after sleep, screen wake or a login session switch,
+//	when macOS may have silently disabled it.
+
 import AppKit
 
-// After sleep, a screen wake or a switch back to this login session, the
-// window server may have dropped or disabled the event tap. Checks it twice,
-// because the window server can be late after a wake.
+/// After sleep, a screen wake or a switch back to this login session, the
+/// window server may have dropped or disabled the event tap. Checks it twice,
+/// because the window server can be late after a wake.
 final class WakeMonitor {
 	private let check: (String) -> Void
 	private var observers: [NSObjectProtocol] = []
 
+	/// - Parameter check: Called with the reason after each wake; verifies the tap.
 	init(check: @escaping (String) -> Void) {
 		self.check = check
 	}
 
+	/// Starts observing wake and session notifications.
 	func start() {
 		let center = NSWorkspace.shared.notificationCenter
 		let events: [(Notification.Name, String)] = [
@@ -25,6 +30,9 @@ final class WakeMonitor {
 		}
 	}
 
+	/// Schedules two checks (1 s and 5 s later); the first often runs before the
+	/// window server has finished restoring the tap.
+	/// - Parameter reason: The notification that fired, for the log.
 	private func woke(_ reason: String) {
 		log("\(reason); checking the event tap")
 		for delay in [1.0, 5.0] {

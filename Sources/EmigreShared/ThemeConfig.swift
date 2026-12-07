@@ -1,3 +1,5 @@
+// Role: The theme section of config.json: presets, tokens and validation.
+
 import Foundation
 
 // The "theme" section of config.json. Only Emigre.app uses it; EmigreDaemon reads

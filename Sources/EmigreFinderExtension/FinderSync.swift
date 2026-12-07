@@ -1,3 +1,5 @@
+// Role: The Finder Sync extension: adds the menu items and forwards actions.
+
 import AppKit
 import EmigreShared
 import FinderSync

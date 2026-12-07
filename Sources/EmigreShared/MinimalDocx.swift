@@ -1,3 +1,5 @@
+// Role: Builds an empty .docx so Finder can create a Word document.
+
 import Foundation
 
 // An empty Word document: the three parts Word needs ([Content_Types].xml,

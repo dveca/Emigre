@@ -1,3 +1,5 @@
+// Role: XPC protocol between the Finder extension and the daemon.
+
 import Foundation
 
 // XPC contract between the sandboxed extension and the EmigreDaemon LaunchAgent.
@@ -12,16 +14,21 @@ public let installedExtensionPath = installedAppPath + "/Contents/PlugIns/Emigre
 public let legacyAppPath = "/Applications/DVDaemonFinder.app"
 public let legacyExtensionID = "com.dveca.DVDaemonFinder.FinderSync"
 
+/// What the sandboxed Finder extension may ask of the daemon.
 @objc public protocol FinderBridge {
+	/// - Parameters:
+	///   - request: A JSON encoded FinderRequest.
+	///   - reply: Receives a JSON encoded FinderReply.
 	func perform(_ request: Data, reply: @escaping (Data) -> Void)
 }
 
-// A closed set of actions. Shell strings are never passed.
+/// A closed set of actions. Shell strings are never passed.
 public enum FinderAction: String, Codable {
 	case newFile, newFromTemplate, openHere, pasteAsFile, pasteSymlink, pasteAlias
 	case newSymlink, newAlias, toggleHiddenFiles
 }
 
+/// One request from the extension: an action and the folder it applies to.
 public struct FinderRequest: Codable {
 	public var action: FinderAction
 	public var folder: String
@@ -41,6 +48,7 @@ public struct FinderRequest: Codable {
 	}
 }
 
+/// The daemon's answer to a FinderRequest.
 public struct FinderReply: Codable {
 	public var ok: Bool
 	public var message: String

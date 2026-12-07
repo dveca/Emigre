@@ -1,3 +1,5 @@
+// Role: Records one shortcut from this app's own key events.
+
 import AppKit
 
 // Captures one shortcut from this app's own key events. While it records,

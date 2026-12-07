@@ -1,9 +1,13 @@
+// Role: Resolves the theme section of config.json into the colors the views draw with.
+
 import AppKit
 import EmigreShared
 import SwiftUI
 
 // The colors every DV view draws with, resolved from the "theme" section of
 // the document being edited, so a change shows before it is saved.
+/// Every color the views draw with, plus the light or dark scheme the system
+/// controls must use to stay readable on the theme's canvas.
 struct Theme: Equatable {
 	var window: Color
 	var sidebar: Color
@@ -21,17 +25,24 @@ struct Theme: Equatable {
 	// For the window and titlebar, which are AppKit.
 	var windowNSColor: NSColor
 
+	/// - Parameter hex: "#RRGGBB" or "#RRGGBBAA".
+	/// - Returns: The color, or `nil` if the text is not valid hex.
 	static func color(_ hex: String) -> NSColor? {
 		guard let parts = ThemeConfig.components(hex) else { return nil }
 		return NSColor(srgbRed: parts.red, green: parts.green, blue: parts.blue, alpha: parts.alpha)
 	}
 
-	// Perceived lightness from 0 to 1.
+	/// Perceived lightness from 0 (black) to 1 (white).
+	/// - Parameter color: Any color.
+	/// - Returns: The luminance, or 0 if the color cannot be converted to sRGB.
 	static func luminance(_ color: NSColor) -> Double {
 		guard let rgb = color.usingColorSpace(.sRGB) else { return 0 }
 		return 0.299 * rgb.redComponent + 0.587 * rgb.greenComponent + 0.114 * rgb.blueComponent
 	}
 
+	/// Resolves a theme. The scheme comes from the canvas luminance: a light
+	/// canvas needs the light scheme or menus draw white text on white.
+	/// - Parameter config: The theme section of the document being edited.
 	init(_ config: ThemeConfig) {
 		func resolve(_ key: String) -> NSColor {
 			config.value(key).flatMap(Theme.color) ?? Theme.systemColors[key]!

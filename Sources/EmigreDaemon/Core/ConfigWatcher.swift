@@ -1,8 +1,11 @@
+// Role: Polls config.json about once a second and hands a changed, valid file to the
+//	router. An invalid file is rejected as a whole and the old settings stay.
+
 import EmigreShared
 import Foundation
 
-// Polls the file identity once per second. This covers atomic saves, in-place
-// saves, deletion, recreation and symlinks without a watcher to re-arm.
+/// Polls the file identity once per second. This covers atomic saves, in-place
+/// saves, deletion, recreation and symlinks without a watcher to re-arm.
 final class ConfigWatcher {
 	private struct Signature: Equatable {
 		let values: [Int64]
@@ -17,10 +20,12 @@ final class ConfigWatcher {
 	private(set) var lastError: String?
 	private(set) var warnings: [String] = []
 
+	/// - Parameter onChange: Called with each valid configuration, including the first.
 	init(onChange: @escaping (AppConfig) -> Void) {
 		self.onChange = onChange
 	}
 
+	/// Loads the file once and starts the one-second poll.
 	func start() {
 		// Signature is taken before reading so a save during the read is not lost.
 		last = signature()
@@ -32,6 +37,7 @@ final class ConfigWatcher {
 		self.timer = timer
 	}
 
+	/// - Returns: A fingerprint of the file (device, inode, size, mtime, ctime), or `nil` if missing.
 	private func signature() -> Signature? {
 		var info = stat()
 		guard stat(configPath, &info) == 0 else { return nil }
@@ -41,6 +47,7 @@ final class ConfigWatcher {
 			Int64(info.st_ctimespec.tv_sec), Int64(info.st_ctimespec.tv_nsec)])
 	}
 
+	/// Reloads when the fingerprint changed; a missing file keeps the old settings.
 	private func check() {
 		let current = signature()
 		if current == last { return }
@@ -54,7 +61,9 @@ final class ConfigWatcher {
 		load("config reloaded")
 	}
 
-	// Applies the file if valid. Otherwise the current configuration stays.
+	/// Applies the file if valid. Otherwise the current configuration stays, so
+	/// a typo can never stop scroll zoom or the hotkeys.
+	/// - Parameter successMessage: The log line to write on success.
 	private func load(_ successMessage: String) {
 		checkedAt = Date()
 		do {
