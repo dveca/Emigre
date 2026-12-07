@@ -110,6 +110,30 @@ final class AppModel: ObservableObject {
 		config.load()
 	}
 
+	/// Final dialog after an uninstall. macOS does not let an app remove its own
+	/// privacy entries, so the user is told where to delete them. Both buttons
+	/// lead to quitting (the caller terminates the app afterwards).
+	/// - Parameter report: Problem lines to show above the reminder; empty on success.
+	private func showUninstallReminder(report: [String]) {
+		let alert = NSAlert()
+		alert.messageText = "Emigre Uninstalled"
+		var text = "Emigre has been uninstalled. One last step: open System Settings -> Privacy & Security "
+			+ "and remove EmigreDaemon from Device Control and Data Access (called Accessibility on older "
+			+ "macOS versions) and Input Monitoring."
+		if !report.isEmpty {
+			text += "\n\nProblems:\n" + report.map { "- " + $0 }.joined(separator: "\n")
+		}
+		alert.informativeText = text
+		alert.addButton(withTitle: "Open System Settings")
+		alert.addButton(withTitle: "Done")
+		let why = WhyDisclosure(alert: alert)
+		alert.accessoryView = why.view
+		if alert.runModal() == .alertFirstButtonReturn,
+			let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy") {
+			NSWorkspace.shared.open(url)
+		}
+	}
+
 	/// Asks, then runs the uninstall and quits. Nothing is removed before the user
 	/// confirms, and the report lists every step with its result.
 	func confirmUninstall() {
@@ -133,13 +157,66 @@ final class AppModel: ObservableObject {
 		Task {
 			recorder.stop()
 			let report = await daemon.uninstall()
-			let done = NSAlert()
-			done.messageText = daemon.lastFailed ? "Uninstall finished with problems" : "Emigre was uninstalled"
-			done.informativeText = report.map { "- " + $0 }.joined(separator: "\n")
-			done.addButton(withTitle: "Quit")
-			done.runModal()
+			showUninstallReminder(report: daemon.lastFailed ? report : [])
 			config.discardChanges()
 			NSApp.terminate(nil)
 		}
+	}
+}
+
+
+/// The collapsed "Why?" explanation shown inside the uninstall reminder.
+///
+/// It is a class because the disclosure button needs a target object, and it
+/// must stay alive as long as the alert does (the alert keeps `view`, whose
+/// button keeps this object as its target).
+@MainActor
+private final class WhyDisclosure: NSObject {
+	private let alert: NSAlert
+	private let explanation: NSTextField
+	private let stack: NSStackView
+	private let button: NSButton
+
+	/// The accessory view: a disclosure triangle with a "Why?" label, and the
+	/// hidden explanation below it.
+	var view: NSView { stack }
+
+	/// Builds the control in its collapsed state.
+	/// - Parameter alert: The alert to re-layout when the text appears or hides.
+	init(alert: NSAlert) {
+		self.alert = alert
+		button = NSButton()
+		button.setButtonType(.pushOnPushOff)
+		button.bezelStyle = .disclosure
+		button.title = ""
+		let label = NSTextField(labelWithString: "Why?")
+		let header = NSStackView(views: [button, label])
+		header.orientation = .horizontal
+		explanation = NSTextField(wrappingLabelWithString: "macOS doesn't let apps remove their own privacy "
+			+ "permissions. Leaving the old entry behind can block Emigre from working if you reinstall it later.")
+		// A fixed width makes the label wrap instead of widening the alert.
+		explanation.preferredMaxLayoutWidth = 360
+		explanation.isHidden = true
+		stack = NSStackView(views: [header, explanation])
+		stack.orientation = .vertical
+		stack.alignment = .leading
+		super.init()
+		button.target = self
+		button.action = #selector(toggle)
+		resize()
+	}
+
+	/// Shows or hides the explanation.
+	/// - Parameter sender: The disclosure button.
+	@objc private func toggle(_ sender: NSButton) {
+		explanation.isHidden = sender.state != .on
+		resize()
+	}
+
+	/// An accessory view is not auto-sized, so its frame is set by hand and the
+	/// alert is laid out again to make room.
+	private func resize() {
+		stack.frame.size = NSSize(width: 360, height: stack.fittingSize.height)
+		alert.layout()
 	}
 }
