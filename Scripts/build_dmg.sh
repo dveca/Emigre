@@ -27,14 +27,14 @@ Emigre setup (3 steps)
 
 1. Drag Emigre.app onto the Applications folder in this window.
 2. Open Emigre from Applications. It starts its background service,
-   EmigreDaemon, by itself. If macOS says the app is from an unidentified
-   developer, right-click Emigre.app, choose Open, then Open again.
+	EmigreDaemon, by itself. If macOS says the app is from an unidentified
+	developer, right-click Emigre.app, choose Open, then Open again.
 3. In System Settings > Privacy & Security, turn on EmigreDaemon in BOTH:
-   - Device Control and Data Access (called Accessibility on macOS 26 and earlier)
-   - Input Monitoring
-   If it is not listed, click +, press Cmd+Shift+G and enter:
-   /Applications/Emigre.app/Contents/Helpers/EmigreDaemon
-   Then click Restart in Emigre.
+	- Device Control and Data Access (called Accessibility on macOS 26 and earlier)
+	- Input Monitoring
+	If it is not listed, click +, press Cmd+Shift+G and enter:
+	/Applications/Emigre.app/Contents/Helpers/EmigreDaemon
+	Then click Restart in Emigre.
 
 The Finder menu appears when you right-click empty space in a Finder window.
 Turn on the Finder extension in System Settings > General > Login Items &
