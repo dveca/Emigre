@@ -65,26 +65,11 @@ build() {
 	BUILT="$BIN_DIR/EmigreDaemon"
 }
 
-# Assembles and signs Emigre.app and its extension, inside first. The staging
-# folder is under .build so that it is not indexed or registered.
+# Assembles and signs Emigre.app, its extension and the embedded daemon. The
+# staging folder is under .build so that it is not indexed or registered.
 stage_app() {
 	STAGE="$SRC_DIR/.build/app-stage"
-	local app="$STAGE/Emigre.app"
-	local appex="$app/Contents/PlugIns/EmigreFinderExtension.appex"
-	rm -rf "$STAGE"
-	mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$appex/Contents/MacOS"
-	cp "$SRC_DIR/Bundles/EmigreApp/Info.plist" "$app/Contents/Info.plist"
-	# The binary is EmigreApp in the build folder (see Package.swift).
-	cp "$BIN_DIR/EmigreApp" "$app/Contents/MacOS/Emigre"
-	"$BIN_DIR/MakeIcon" "$STAGE/AppIcon.iconset"
-	iconutil -c icns "$STAGE/AppIcon.iconset" -o "$app/Contents/Resources/AppIcon.icns"
-	rm -rf "$STAGE/AppIcon.iconset"
-	cp "$SRC_DIR/Bundles/EmigreFinderExtension/Info.plist" "$appex/Contents/Info.plist"
-	cp "$BIN_DIR/EmigreFinderExtension" "$appex/Contents/MacOS/"
-	codesign --force --sign "$SIGN_IDENTITY" \
-		--entitlements "$SRC_DIR/Bundles/EmigreFinderExtension/FinderSync.entitlements" "$appex"
-	codesign --force --sign "$SIGN_IDENTITY" --identifier "$APP_ID" "$app"
-	codesign --verify --strict "$app"
+	"$SRC_DIR/Scripts/stage_app.sh" "$BIN_DIR" "$STAGE"
 }
 
 # Asks a running Emigre.app to quit (it may ask to save), then makes sure.

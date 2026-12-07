@@ -5,7 +5,8 @@ import EmigreShared
 
 enum DaemonState: Equatable {
 	case unknown
-	// The binary or the LaunchAgent plist is missing: run install.sh.
+	// The binary or the LaunchAgent plist is missing and could not be set up
+	// (Emigre.app is not in /Applications, or install.sh was never run).
 	case notInstalled
 	case running(pid: Int)
 	// Loaded in launchd but not running at this moment (launchd starts it on demand).
@@ -36,7 +37,7 @@ enum DaemonState: Equatable {
 	var detail: String {
 		switch self {
 		case .unknown: return "Asking launchd about \(daemonLabel)."
-		case .notInstalled: return "Run ./install.sh in the Emigre source folder to install EmigreDaemon."
+		case .notInstalled: return "Move Emigre.app to /Applications and open it again; it then sets up EmigreDaemon by itself."
 		case .running(let pid): return "EmigreDaemon is running (pid \(pid)). Closing this window does not stop it."
 		case .loaded: return "Loaded in launchd; it starts on demand."
 		case .stopped: return "Installed but not loaded. Turn it on to start it."
@@ -66,13 +67,53 @@ final class DaemonController: ObservableObject {
 
 	/// Re-reads the LaunchAgent state and publishes it.
 	func refresh() async {
+		// On a Mac where only Emigre.app was dragged to /Applications there is no
+		// agent yet: write it, then start it like the On switch does.
+		if !uninstalled, installEmbeddedAgentIfNeeded() {
+			// Registers the extension inside this app bundle so Finder can load
+			// it; turnOn then enables it. Neither needs administrator rights.
+			_ = await ProcessRunner.run(ProcessRunner.pluginkit, ["-a", installedExtensionPath])
+			await turnOn()
+			return
+		}
 		state = await detect()
+	}
+
+	// Set after Uninstall so the agent is not written again while the app is
+	// being moved to the Trash.
+	private var uninstalled = false
+
+	/// Writes ~/Library/LaunchAgents/com.donveca.Emigre.plist pointing at the
+	/// daemon inside Emigre.app, with no sudo (refresh registers the extension).
+	///
+	/// Does nothing when an agent already runs a binary that exists, which keeps
+	/// the ./install.sh setup (/usr/local/bin) untouched.
+	/// - Returns: `true` if a plist was written and the agent still has to be started.
+	private func installEmbeddedAgentIfNeeded() -> Bool {
+		let files = FileManager.default
+		guard files.isExecutableFile(atPath: embeddedDaemonPath) else { return false }
+		if let current = launchAgentProgramPath(plistPath: plistPath), files.isExecutableFile(atPath: current) {
+			return false
+		}
+		// The plist is missing, unreadable, or points at a binary that is gone.
+		let program = activeDaemonPath()
+		guard let text = launchAgentPlistText(programPath: program) else { return false }
+		do {
+			try files.createDirectory(atPath: (plistPath as NSString).deletingLastPathComponent,
+				withIntermediateDirectories: true)
+			try text.write(toFile: plistPath, atomically: true, encoding: .utf8)
+		} catch {
+			lastResult = "Could not write \(plistPath): \(error.localizedDescription)"
+			lastFailed = true
+			return false
+		}
+		return true
 	}
 
 	/// - Returns: Whether the agent is missing, disabled, loaded or running (with its pid).
 	private func detect() async -> DaemonState {
 		let files = FileManager.default
-		guard files.isExecutableFile(atPath: daemonBinaryPath), files.fileExists(atPath: plistPath) else {
+		guard files.isExecutableFile(atPath: activeDaemonPath()), files.fileExists(atPath: plistPath) else {
 			return .notInstalled
 		}
 		let printed = await ProcessRunner.run(ProcessRunner.launchctl, ["print", service])
@@ -119,7 +160,7 @@ final class DaemonController: ObservableObject {
 	func turnOn() async {
 		await perform("Turning Emigre on...") {
 			guard FileManager.default.fileExists(atPath: plistPath) else {
-				return (false, "The LaunchAgent plist is missing. Run ./install.sh.")
+				return (false, "The LaunchAgent plist is missing. Move Emigre.app to /Applications and open it again.")
 			}
 			let enabled = await ProcessRunner.run(ProcessRunner.launchctl, ["enable", service])
 			if !enabled.ok {
@@ -190,6 +231,7 @@ final class DaemonController: ObservableObject {
 	/// - Returns: One report line per step.
 	func uninstall() async -> [String] {
 		var report: [String] = []
+		uninstalled = true
 		await perform("Uninstalling Emigre...") {
 			let files = FileManager.default
 			_ = await ProcessRunner.run(ProcessRunner.launchctl, ["bootout", service])

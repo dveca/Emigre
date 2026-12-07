@@ -22,3 +22,4 @@ xcuserdata/
 *.p12
 .claude/settings.local.json
 .vscode/
+/dist

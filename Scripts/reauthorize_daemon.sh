@@ -27,6 +27,13 @@ sudo install -m 755 "$BIN_SRC" "$BIN_DST"
 echo "Ad-hoc signing $BIN_DST..."
 sudo codesign --force --sign - --identifier "com.donveca.Emigre.daemon" "$BIN_DST"
 
+# The copy inside Emigre.app (used when /usr/local/bin has none) is re-signed
+# the same way, so its privacy grants can be re-added after a rebuild.
+EMBEDDED="/Applications/Emigre.app/Contents/Helpers/EmigreDaemon"
+if [[ -f "$EMBEDDED" ]]; then
+	echo "Note: $EMBEDDED also exists; ./install.sh refreshes it with the app."
+fi
+
 echo "Restarting $SERVICE..."
 launchctl kickstart -k "$SERVICE"
 

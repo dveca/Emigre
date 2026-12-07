@@ -70,7 +70,7 @@ struct StatusView: View {
 						detail: result)
 				}
 				DVButton("Uninstall...", systemImage: "trash", role: .destructive,
-					help: "Stops EmigreDaemon and removes the LaunchAgent, the Finder extension registration, the config folder (to the Trash), /usr/local/bin/EmigreDaemon (asks for an administrator password) and this app (to the Trash). Asks for confirmation first.",
+					help: "Stops EmigreDaemon and removes the LaunchAgent, the Finder extension registration, the config folder (to the Trash), the copy in /usr/local/bin if there is one (asks for an administrator password) and this app (to the Trash). Asks for confirmation first.",
 					caption: "Removes Emigre completely; asks first") {
 					model.confirmUninstall()
 				}
@@ -82,7 +82,7 @@ struct StatusView: View {
 				HealthRow(title: "Device Control and Data Access (EmigreDaemon)", badge: accessibilityBadge,
 					detail: accessibilityDetail,
 					buttonTitle: "Open Settings...",
-					buttonHelp: "Opens System Settings > Privacy & Security > Device Control and Data Access (called Accessibility before macOS 27). Turn on EmigreDaemon there; if it is missing, click + and add /usr/local/bin/EmigreDaemon.",
+					buttonHelp: "Opens System Settings > Privacy & Security > Device Control and Data Access (called Accessibility before macOS 27). Turn on EmigreDaemon there; if it is missing, click + and add \(activeDaemonPath()).",
 					buttonCaption: "Privacy > Device Control and Data Access") {
 					SettingsPane.open(SettingsPane.deviceControl)
 				}
@@ -106,18 +106,19 @@ struct StatusView: View {
 				HealthRow(title: "Configuration", badge: configBadge, detail: configDetail)
 			}
 			DVSection("Setup Help") {
-				Hint("Privacy grants belong to the EmigreDaemon binary. With ad-hoc signing (the default) every reinstall changes its signature, so remove EmigreDaemon from both lists (Device Control and Data Access, and Input Monitoring) and add it again after ./install.sh.")
+				Hint("In both lists (Device Control and Data Access, called Accessibility on macOS 26 and earlier, and Input Monitoring) click +, press Cmd+Shift+G, paste \(activeDaemonPath()) and turn it on. Then click Restart.")
+				Hint("Privacy grants belong to the EmigreDaemon binary. With ad-hoc signing (the default) every reinstall changes its signature, so remove EmigreDaemon from both lists (Device Control and Data Access, and Input Monitoring) and add it again after each reinstall or update.")
 				HStack(spacing: 12) {
 					DVButton("Reveal EmigreDaemon", systemImage: "folder",
-						help: "Shows /usr/local/bin/EmigreDaemon in Finder, so it can be dragged into the Privacy lists.",
+						help: "Shows \(activeDaemonPath()) in Finder, so it can be dragged into the Privacy lists.",
 						caption: "Drag into Privacy lists") {
-						NSWorkspace.shared.selectFile(daemonBinaryPath, inFileViewerRootedAtPath: "")
+						NSWorkspace.shared.selectFile(activeDaemonPath(), inFileViewerRootedAtPath: "")
 					}
 					DVButton("Copy Path", systemImage: "doc.on.doc",
-						help: "Copies /usr/local/bin/EmigreDaemon. In the + file panel press Cmd+Shift+G and paste it.",
+						help: "Copies \(activeDaemonPath()). In the + file panel press Cmd+Shift+G and paste it.",
 						caption: "For Cmd+Shift+G") {
 						NSPasteboard.general.clearContents()
-						NSPasteboard.general.setString(daemonBinaryPath, forType: .string)
+						NSPasteboard.general.setString(activeDaemonPath(), forType: .string)
 					}
 				}
 			}

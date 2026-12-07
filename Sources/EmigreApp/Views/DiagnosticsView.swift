@@ -55,7 +55,7 @@ struct DiagnosticsView: View {
 					caption: "EmigreDaemon --check-config") {
 					runCheck()
 				}
-				.disabled(state.running || !FileManager.default.isExecutableFile(atPath: daemonBinaryPath))
+				.disabled(state.running || !FileManager.default.isExecutableFile(atPath: activeDaemonPath()))
 				if let output = state.checkOutput {
 					ScrollView {
 						Text(output)
@@ -109,7 +109,7 @@ struct DiagnosticsView: View {
 	private func runCheck() {
 		state.running = true
 		Task {
-			let result = await ProcessRunner.run(daemonBinaryPath, ["--check-config"])
+			let result = await ProcessRunner.run(activeDaemonPath(), ["--check-config"])
 			state.checkOutput = result.text.isEmpty ? "(no output)" : result.text
 			state.checkFailed = !result.ok
 			state.running = false

@@ -107,7 +107,7 @@ final class AppModel: ObservableObject {
 			- the LaunchAgent \(daemon.plistPath)
 			- the Finder extension registration
 			- \(configDirectory) (moved to the Trash, with your templates)
-			- \(daemonBinaryPath) (macOS asks for an administrator password)
+			- \(daemonBinaryPath), if installed there (macOS asks for an administrator password)
 			- \(Bundle.main.bundlePath) (moved to the Trash)
 
 			Scroll zoom, hotkeys and the Finder menu stop working. Privacy entries for EmigreDaemon stay in System Settings until you remove them.
