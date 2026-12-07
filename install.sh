@@ -167,10 +167,11 @@ full_install() {
 		codesign --force --sign "$SIGN_IDENTITY" --identifier "$LABEL.daemon" "$BUILT"
 		sudo install -m 755 -o root -g wheel "$BUILT" "$BIN"
 	fi
+	# Before --init-config, so a DVDaemon config is moved instead of replaced.
+	remove_dvdaemon
 	# Never overwrites an existing config.json or templates.
 	"$BIN" --init-config
 	"$BIN" --check-config || echo "warning: fix the config; defaults are used until then" >&2
-	remove_dvdaemon
 	# Remove the old WinZoom agent (its source folder and config are kept).
 	stop_agent "$OLD_LABEL"
 	rm -f "$OLD_PLIST"
