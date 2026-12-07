@@ -74,7 +74,7 @@ struct StatusView: View {
 						detail: result)
 				}
 				DVButton("Uninstall...", systemImage: "trash", role: .destructive,
-					help: "Stops EmigreDaemon and removes the LaunchAgent, the Finder extension registration, the config folder (to the Trash), the copy in /usr/local/bin if there is one (asks for an administrator password) and this app (to the Trash). Asks for confirmation first.",
+					help: "Stops EmigreDaemon and removes the LaunchAgent, the Finder extension registration, the config folder (to the Trash), any copy in /usr/local/bin (asks for an administrator password or Touch ID) and this app (to the Trash). Asks for confirmation first.",
 					caption: "Removes Emigre completely; asks first") {
 					model.confirmUninstall()
 				}

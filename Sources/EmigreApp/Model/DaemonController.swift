@@ -241,7 +241,9 @@ final class DaemonController: ObservableObject {
 		}
 	}
 
-	/// Removes the agent, extension registration, config folder, binary and app.
+	/// Removes everything Emigre installed: unloads and deletes the LaunchAgent,
+/// unregisters the Finder extension, trashes the config folder, removes any
+/// legacy /usr/local/bin daemon (one admin prompt) and trashes the app.
 	/// - Returns: One report line per step.
 	func uninstall() async -> [String] {
 		var report: [String] = []
@@ -270,20 +272,44 @@ final class DaemonController: ObservableObject {
 			report.append(removed.ok ? "Unregistered the Finder extension"
 				: "FAILED: pluginkit -r: \(removed.text)")
 			report.append(trash(configDirectory, "the config folder"))
-			if files.fileExists(atPath: daemonBinaryPath) {
-				// One administrator prompt, shown by macOS; the app never sees the password.
-				let script = "do shell script \"/bin/rm -f \(daemonBinaryPath)\" with administrator privileges "
-					+ "with prompt \"Emigre needs an administrator to remove \(daemonBinaryPath).\""
-				let result = await ProcessRunner.run("/usr/bin/osascript", ["-e", script], timeout: 300)
-				report.append(result.ok ? "Removed \(daemonBinaryPath)"
-					: "SKIPPED: \(daemonBinaryPath) was not removed (\(result.text)). Remove it with: sudo rm \(daemonBinaryPath)")
+			if let line = await removeLegacyBinaries() {
+				report.append(line)
 			}
-			report.append(trash(Bundle.main.bundlePath, "Emigre.app"))
+			// The running bundle, and /Applications/Emigre.app if that is a different
+			// copy, so no copy is left behind that would set the agent up again.
+			var bundles = [Bundle.main.bundlePath]
+			if !bundles.contains(installedAppPath) {
+				bundles.append(installedAppPath)
+			}
+			for bundle in bundles {
+				report.append(trash(bundle, "Emigre.app"))
+			}
 			let failed = report.contains { $0.hasPrefix("FAILED") || $0.hasPrefix("SKIPPED") }
 			return (!failed, failed ? "Uninstall finished with problems." : "Emigre was uninstalled.")
 		}
 		return report
 	}
+
+	/// Removes the daemon copies that ./install.sh (or an older release) put in
+	/// /usr/local/bin. That folder is root-owned, so one native administrator
+	/// prompt (password or Touch ID) is shown by macOS; the app never sees the
+	/// password and no Terminal is needed.
+	/// - Returns: One report line, or nil if neither binary exists.
+	private func removeLegacyBinaries() async -> String? {
+		let paths = [daemonBinaryPath, Self.oldDaemonBinaryPath]
+		let present = paths.filter { FileManager.default.fileExists(atPath: $0) }
+		guard !present.isEmpty else { return nil }
+		// -f so a binary that is already gone is not an error.
+		let script = "do shell script \"rm -f \(paths.joined(separator: " "))\" with administrator privileges "
+			+ "with prompt \"Emigre needs an administrator to remove \(present.joined(separator: " and ")).\""
+		// Long timeout: the user may take a while to authenticate.
+		let result = await ProcessRunner.run("/usr/bin/osascript", ["-e", script], timeout: 300)
+		return result.ok ? "Removed \(present.joined(separator: ", "))"
+			: "SKIPPED: \(present.joined(separator: ", ")) was not removed (\(result.text)). Remove it with: sudo rm \(paths.joined(separator: " "))"
+	}
+
+	/// The daemon binary name before the rename to EmigreDaemon.
+	private static let oldDaemonBinaryPath = "/usr/local/bin/emigred"
 
 	/// Moves an item to the Trash instead of deleting it.
 	/// - Parameters:
