@@ -4,7 +4,8 @@ import Foundation
 
 var verbose = false
 
-// Logs go to stderr, which is unbuffered.
+/// Writes one line to stderr, which launchd sends to the error log file.
+/// - Parameter message: The text to write.
 func log(_ message: String) {
 	fputs("EmigreDaemon: " + message + "\n", stderr)
 }

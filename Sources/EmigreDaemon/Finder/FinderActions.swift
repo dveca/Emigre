@@ -18,11 +18,17 @@ final class FinderActions {
 	private let work = DispatchQueue(label: "com.donveca.Emigre.finder", qos: .userInitiated)
 	private var panelOpen = false
 
+	/// Takes the finder section of a new config.
+	/// - Parameter config: The validated finder configuration.
 	func apply(_ config: FinderConfig) {
 		self.config = config
 	}
 
-	// A request from the menu. Menu switches in the config are enforced here too.
+	/// Runs a request from the Finder menu. Menu switches in the config are enforced
+	/// here too, so a stale or forged request cannot do what the config turned off.
+	/// - Parameters:
+	///   - request: The decoded request from the extension.
+	///   - completion: Called on the main thread with the outcome.
 	func handle(_ request: FinderRequest, completion: @escaping (FinderReply) -> Void) {
 		guard isAllowed(request) else {
 			finish(FinderReply(ok: false, message: "action is disabled or incomplete"), completion)
@@ -31,6 +37,9 @@ final class FinderActions {
 		run(request, config: config, completion: completion)
 	}
 
+	/// Checks a request against the config switches and entries.
+	/// - Parameter request: The request to check.
+	/// - Returns: true if the config allows the action.
 	private func isAllowed(_ request: FinderRequest) -> Bool {
 		guard config.enabled else { return false }
 		switch request.action {
@@ -53,6 +62,12 @@ final class FinderActions {
 		}
 	}
 
+	/// Performs a request on the work queue, so a privacy prompt cannot block the
+	/// main thread (and with it the event tap).
+	/// - Parameters:
+	///   - request: The request to perform.
+	///   - config: The configuration to use for options.
+	///   - completion: Called on the main thread with the outcome.
 	private func run(_ request: FinderRequest, config: FinderConfig,
 		completion: @escaping (FinderReply) -> Void) {
 		work.async {
@@ -103,7 +118,10 @@ final class FinderActions {
 		}
 	}
 
-	// Main thread. Failures beep and are logged.
+	/// Reports an outcome. Failures beep and are logged.
+	/// - Parameters:
+	///   - reply: The outcome.
+	///   - completion: Receives the reply.
 	private func finish(_ reply: FinderReply, _ completion: (FinderReply) -> Void) {
 		if !reply.ok {
 			log("warning: finder: \(reply.message)")
@@ -114,6 +132,10 @@ final class FinderActions {
 		completion(reply)
 	}
 
+	/// Runs a throwing step and turns its result into a reply.
+	/// - Parameters:
+	///   - completion: Receives the reply.
+	///   - body: Does the work; returns the success message or throws.
 	private func report(_ completion: (FinderReply) -> Void, _ body: () throws -> String) {
 		do {
 			finish(FinderReply(ok: true, message: try body()), completion)
@@ -122,7 +144,11 @@ final class FinderActions {
 		}
 	}
 
-	// Selects the new items and optionally starts renaming a single one.
+	/// Selects the new items in Finder and optionally starts renaming a single one.
+	/// - Parameters:
+	///   - urls: The files or links just created.
+	///   - rename: true to press Return so Finder starts a rename.
+	///   - completion: Receives the reply.
 	private func created(_ urls: [URL], rename: Bool, _ completion: @escaping (FinderReply) -> Void) {
 		DispatchQueue.main.async {
 			NSWorkspace.shared.activateFileViewerSelecting(urls)
@@ -138,6 +164,12 @@ final class FinderActions {
 		}
 	}
 
+	/// Sends a key press straight to the Finder process, not to the session tap, so
+	/// it works whatever app is in front and cannot trigger Emigre's own hotkeys.
+	/// - Parameters:
+	///   - key: The virtual key code.
+	///   - flags: The exact modifiers to apply.
+	/// - Throws: FileError if Device Control and Data Access is missing or Finder is not running.
 	private func postToFinder(_ key: CGKeyCode, _ flags: CGEventFlags) throws {
 		guard AXIsProcessTrusted() else { throw FileError("Device Control and Data Access permission is missing") }
 		guard let finder = NSRunningApplication.runningApplications(withBundleIdentifier: finderBundleID).first
@@ -151,6 +183,12 @@ final class FinderActions {
 		}
 	}
 
+	/// Opens a folder with an app.
+	/// - Parameters:
+	///   - folder: The folder to open.
+	///   - url: The app to open it with, or nil if it is not installed.
+	///   - name: The app's name or bundle ID, for messages.
+	///   - completion: Receives the reply.
 	private func open(_ folder: String, at url: URL?, name: String, _ completion: @escaping (FinderReply) -> Void) {
 		DispatchQueue.main.async {
 			guard let app = url else {
@@ -169,13 +207,19 @@ final class FinderActions {
 		}
 	}
 
+	/// Reads file URLs from the clipboard.
+	/// - Returns: The copied files, or an empty list if the clipboard holds none.
 	private func clipboardFiles() -> [URL] {
 		let options: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
 		return NSPasteboard.general.readObjects(forClasses: [NSURL.self], options: options) as? [URL] ?? []
 	}
 
-	// An image wins over text. Copied files are refused: their clipboard also
-	// holds an icon image and the name, which is not what "paste" means.
+	/// Writes the clipboard image or text to a new file. An image wins over text.
+	/// Copied files are refused: their clipboard also holds an icon image and the
+	/// name, which is not what "paste" means.
+	/// - Parameter folder: Where to create the file.
+	/// - Returns: The new file.
+	/// - Throws: FileError if there is nothing to paste or the write fails.
 	private func saveClipboard(in folder: String) throws -> URL {
 		let pasteboard = NSPasteboard.general
 		if #available(macOS 15.4, *), pasteboard.accessBehavior != .alwaysAllow {
@@ -195,6 +239,11 @@ final class FinderActions {
 		throw FileError("no text or image on the clipboard (or access was refused)")
 	}
 
+	/// Shows a file picker and then creates a symlink or alias to the choice.
+	/// - Parameters:
+	///   - folder: Where to create the link.
+	///   - alias: true for a Finder alias, false for a symlink.
+	///   - completion: Called at once; the extension does not wait for the user.
 	private func chooseTarget(for folder: String, alias: Bool, _ completion: @escaping (FinderReply) -> Void) {
 		// A run loop block, not a main queue block: the modal panel must not
 		// hold up other main queue work (hotkeys, config reload).
@@ -235,18 +284,21 @@ final class FinderActions {
 
 	// MARK: Hotkeys. They act on the folder of the front Finder window.
 
+	/// Hotkey: creates a text file in the front Finder window's folder.
 	func newTextFileHere() {
 		withActiveFolder { folder in
 			self.run(FinderRequest(action: .newFile, folder: folder, type: .txt), config: self.config) { _ in }
 		}
 	}
 
+	/// Hotkey: opens the configured terminal in the front Finder window's folder.
 	func openTerminalHere() {
 		withActiveFolder { folder in
 			self.run(FinderRequest(action: .openHere, folder: folder, app: .terminal), config: self.config) { _ in }
 		}
 	}
 
+	/// Hotkey: copies the front Finder window's folder path to the clipboard.
 	func copyFolderPath() {
 		withActiveFolder { folder in
 			NSPasteboard.general.clearContents()
@@ -254,6 +306,8 @@ final class FinderActions {
 		}
 	}
 
+	/// Hotkey: toggles hidden files with Finder's own Cmd+Shift+Period shortcut.
+	/// Beeps if Finder is not in front, so the keys never reach another app.
 	func toggleHiddenFiles() {
 		guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == finderBundleID else {
 			NSSound.beep()
@@ -265,6 +319,8 @@ final class FinderActions {
 		}
 	}
 
+	/// Finds the front Finder folder and runs a step on it; beeps if there is none.
+	/// - Parameter body: Called on the main thread with the folder path.
 	private func withActiveFolder(_ body: @escaping (String) -> Void) {
 		activeFinderFolder { folder in
 			guard let folder = folder else {

@@ -13,6 +13,7 @@ struct ZoomView: View {
 
 	private let defaults = ZoomConfig()
 
+	/// The zoom settings: speed, direction and the excluded apps.
 	var body: some View {
 		PaneScroll {
 			DVSection("Sensitivity") {
@@ -84,6 +85,8 @@ struct ZoomView: View {
 		}
 	}
 
+	/// Asks for an app and adds its bundle ID to the exclusion list.
+	/// - Parameter ids: The current list.
 	private func addApp(to ids: [String]) {
 		state.pickerError = nil
 		guard let url = AppLookup.choose(message: "Choose an app that should receive Control + scroll unchanged.") else {
@@ -111,6 +114,7 @@ private struct ExcludedAppRow: View {
 	let remove: () -> Void
 	@Environment(\.theme) private var theme
 
+	/// One excluded app with its icon and a remove button.
 	var body: some View {
 		let url = AppLookup.url(bundleID: bundleID)
 		HStack(spacing: 10) {

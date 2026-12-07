@@ -13,6 +13,12 @@ guard arguments.count == 2, arguments[1].hasSuffix(".iconset") else {
 }
 let output = URL(fileURLWithPath: arguments[1], isDirectory: true)
 
+/// Makes a color from a hex number.
+///
+/// - Parameters:
+///   - hex: 0xRRGGBB.
+///   - alpha: Opacity from 0 to 1.
+/// - Returns: The color in the device RGB space.
 func color(_ hex: UInt32, _ alpha: CGFloat = 1) -> NSColor {
 	NSColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
 		blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
@@ -22,12 +28,21 @@ func color(_ hex: UInt32, _ alpha: CGFloat = 1) -> NSColor {
 struct Grain {
 	var state: UInt64 = 0x9E37_79B9_7F4A_7C15
 
+	/// Returns the next pseudo-random number.
+	///
+	/// - Returns: The next pseudo-random value from 0 to 1. The sequence is fixed, so every build draws the same brushed texture.
 	mutating func next() -> CGFloat {
 		state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
 		return CGFloat(state >> 33) / CGFloat(UInt64(1) << 31)
 	}
 }
 
+/// Runs drawing code with a colored shadow, which gives the neon look.
+/// - Parameters:
+///   - hex: The glow color as 0xRRGGBB.
+///   - alpha: The glow opacity.
+///   - blur: The glow radius in points.
+///   - draw: The drawing to glow.
 func withGlow(_ hex: UInt32, alpha: CGFloat, blur: CGFloat, _ draw: () -> Void) {
 	NSGraphicsContext.saveGraphicsState()
 	let glow = NSShadow()
@@ -39,12 +54,23 @@ func withGlow(_ hex: UInt32, alpha: CGFloat, blur: CGFloat, _ draw: () -> Void) 
 	NSGraphicsContext.restoreGraphicsState()
 }
 
+/// Makes a circle path.
+///
+/// - Parameters:
+///   - center: The middle of the circle.
+///   - radius: Its radius.
+/// - Returns: The circle as a path.
 func circle(_ center: NSPoint, _ radius: CGFloat) -> NSBezierPath {
 	NSBezierPath(ovalIn: NSRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
 }
 
-// The Command key symbol: a square whose sides run on into four loops of 270
-// degrees. a is half the square's side, r the loop radius.
+/// Makes the Command key symbol path.
+///
+/// - Parameters:
+///   - center: The middle of the symbol.
+///   - a: Half the side of the inner square.
+///   - r: The radius of each loop.
+/// - Returns: The Command key symbol as one path.
 func commandGlyph(center: NSPoint, a: CGFloat, r: CGFloat) -> NSBezierPath {
 	let c = a + r
 	let path = NSBezierPath()
@@ -71,7 +97,7 @@ func commandGlyph(center: NSPoint, a: CGFloat, r: CGFloat) -> NSBezierPath {
 	return path
 }
 
-// All coordinates are on the 1024 point macOS icon grid (origin bottom left).
+/// Draws the whole icon into the current graphics context.
 func drawIcon() {
 	// The body: a rounded square inset to the standard 824 point grid.
 	let body = NSRect(x: 100, y: 100, width: 824, height: 824)
@@ -194,6 +220,11 @@ func drawIcon() {
 	}
 }
 
+/// Renders the icon at one size.
+/// - Parameters:
+///   - pixels: The width and height in pixels.
+///   - url: Where to write the PNG.
+/// - Throws: A Cocoa error if the bitmap cannot be made or written.
 func writePNG(pixels: Int, to url: URL) throws {
 	guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels,
 		bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,

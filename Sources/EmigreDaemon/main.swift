@@ -97,8 +97,10 @@ if !CGPreflightListenEventAccess() {
 let bridge = interactive ? nil : FinderBridgeListener(actions: finderActions)
 bridge?.start()
 
-// Emigre.app reads this: only EmigreDaemon can tell whether its own binary holds
-// the Device Control and Data Access (formerly Accessibility) and Input Monitoring grants.
+/// Builds the status Emigre.app shows. Only the daemon can tell whether its own
+/// binary holds the Device Control and Data Access and Input Monitoring grants,
+/// because macOS keys them to the signed binary.
+/// - Returns: A snapshot of the daemon, its permissions, the tap and the config.
 func currentStatus() -> DaemonStatus {
 	DaemonStatus(version: emigreVersion, pid: getpid(), startedAt: startedAt,
 		accessibility: AXIsProcessTrusted(), inputMonitoring: CGPreflightListenEventAccess(),

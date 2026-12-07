@@ -42,9 +42,9 @@ private let userFile = """
 
 """
 
-// Adding a theme and finder.openHere.showOnDesktop changes nothing else: the
-// zoom and hotkeys text is byte for byte the same, and every setting parses
-// to the same values.
+/// Checks that adding a theme to a file keeps the file valid and warning-free.
+/// - Parameter text: A config file text.
+/// - Throws: If parsing or validation fails.
 private func checkAddsThemeCleanly(_ text: String) throws {
 	var root = try JSONNode.parse(Data(text.utf8))
 	let before = try parseConfig(Data(text.utf8)).config
@@ -69,6 +69,7 @@ private func checkAddsThemeCleanly(_ text: String) throws {
 	#expect(output.contains("\t\"theme\": {\n\t\t\"preset\": \"One Dark\",\n"))
 }
 
+/// Theme and showOnDesktop leave the user's other settings untouched.
 @Test func themeAndShowOnDesktopKeepUserSettings() throws {
 	try checkAddsThemeCleanly(userFile)
 	let path = realHomeDirectory() + "/.config/emigre/config.json"
@@ -77,6 +78,7 @@ private func checkAddsThemeCleanly(_ text: String) throws {
 	}
 }
 
+/// With no theme section the default preset is VS Code Dark.
 @Test func missingThemeMeansVSCodeDark() throws {
 	let config = try parseConfig(Data(userFile.utf8)).config
 	#expect(config.theme.preset == "VS Code Dark")
@@ -84,7 +86,7 @@ private func checkAddsThemeCleanly(_ text: String) throws {
 	#expect(config.theme.value("accentColor") == "#007ACC")
 }
 
-// A bad theme never rejects the file: EmigreDaemon must keep working.
+/// Bad theme values warn but never reject the file.
 @Test func themeProblemsAreWarnings() throws {
 	let json = """
 	{ "theme": { "preset": "Neon", "accentColor": "blue", "cardBorder": "#12345", "primaryText": "#abcdef", "glow": 1 } }
@@ -97,6 +99,7 @@ private func checkAddsThemeCleanly(_ text: String) throws {
 	#expect(notObject.warnings == ["theme must be an object; ignored"])
 }
 
+/// Selecting a preset keeps unknown keys; System writes no colors.
 @Test func themeNodeKeepsUnknownKeysAndSystemHasNoColors() throws {
 	let existing = try JSONNode.parse(Data("{ \"preset\": \"One Dark\", \"accentColor\": \"#FF0000\", \"note\": \"mine\" }".utf8))
 	let system = ThemeConfig.node(selecting: ThemeConfig.systemPreset, in: existing)
@@ -110,6 +113,7 @@ private func checkAddsThemeCleanly(_ text: String) throws {
 	}
 }
 
+/// Hex colors are normalized and split into channels correctly.
 @Test func hexColors() {
 	#expect(ThemeConfig.normalizedHex(" #1e1e1e ") == "#1E1E1E")
 	#expect(ThemeConfig.normalizedHex("#1E1E1E80") == "#1E1E1E80")
@@ -121,6 +125,7 @@ private func checkAddsThemeCleanly(_ text: String) throws {
 	#expect(abs(parts.alpha - 64.0 / 255) < 0.0001)
 }
 
+/// Copy Path quotes a path only when a shell would misread it.
 @Test func copyPathQuotesOnlyWhenNeeded() {
 	#expect(copyablePath("/Users/me/Code/Emigre") == "/Users/me/Code/Emigre")
 	#expect(copyablePath("/Volumes/data-1/a_b.c+d@e,f:g") == "/Volumes/data-1/a_b.c+d@e,f:g")
@@ -132,6 +137,7 @@ private func checkAddsThemeCleanly(_ text: String) throws {
 	}
 }
 
+/// The default New File types omit zip and include Word.
 @Test func newFileDefaultsSkipZipAndAddWord() throws {
 	let config = FinderConfig()
 	#expect(!config.newFileTypes.contains(.zip))
@@ -143,6 +149,7 @@ private func checkAddsThemeCleanly(_ text: String) throws {
 	#expect(defaults.newFileTypes == NewFileType.defaultTypes)
 }
 
+/// hotkeys.enabled turns every hotkey off while keeping each setting.
 @Test func hotkeysMasterSwitch() throws {
 	let off = try parseConfig(Data("{ \"hotkeys\": { \"enabled\": false } }".utf8))
 	#expect(!off.config.hotkeys.enabled && off.warnings.isEmpty)
@@ -152,11 +159,12 @@ private func checkAddsThemeCleanly(_ text: String) throws {
 	}
 }
 
+/// The CRC-32 implementation matches the standard check value.
 @Test func crc32MatchesTheStandardCheckValue() {
 	#expect(ZipWriter.crc32(Data("123456789".utf8)) == 0xCBF4_3926)
 }
 
-// The .docx passes unzip's integrity test and opens as a Word document.
+/// The blank Word document is a readable ZIP with the required parts.
 @Test func blankDocxIsValid() throws {
 	let data = MinimalDocx.data()
 	let url = FileManager.default.temporaryDirectory.appendingPathComponent("emigre-test-\(UUID().uuidString).docx")

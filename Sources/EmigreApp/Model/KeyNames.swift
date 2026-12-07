@@ -6,6 +6,10 @@ import Foundation
 
 // Titles and descriptions for the built-in hotkeys.
 enum HotkeyInfo {
+	/// Gives a built-in hotkey its UI name.
+	///
+	/// - Parameter action: A built-in hotkey.
+	/// - Returns: Its name in the UI.
 	static func title(_ action: HotkeyAction) -> String {
 		switch action {
 		case .openSystemSettings: return "Open System Settings"
@@ -17,6 +21,10 @@ enum HotkeyInfo {
 		}
 	}
 
+	/// Describes what a built-in hotkey does.
+	///
+	/// - Parameter action: A built-in hotkey.
+	/// - Returns: A sentence about what it does.
 	static func detail(_ action: HotkeyAction) -> String {
 		switch action {
 		case .openSystemSettings:
@@ -60,6 +68,10 @@ enum KeyNames {
 		("control", "Ctrl"), ("option", "Opt"), ("shift", "Shift"), ("command", "Cmd")
 	]
 
+	/// Names a key for the UI.
+	///
+	/// - Parameter keyCode: A virtual key code.
+	/// - Returns: A readable name: a fixed one for special keys, otherwise the character the current keyboard layout puts there.
 	static func key(_ keyCode: Int) -> String {
 		if let name = special[keyCode] {
 			return name
@@ -67,12 +79,21 @@ enum KeyNames {
 		return layoutCharacter(keyCode)?.uppercased() ?? "Key \(keyCode)"
 	}
 
-	// "Ctrl+Opt+Cmd+S", modifiers in the usual macOS order.
+	/// Formats a whole shortcut for the UI.
+	///
+	/// - Parameters:
+	///   - keyCode: A virtual key code.
+	///   - modifiers: Names such as "control" and "command".
+	/// - Returns: Text such as "Ctrl+Opt+Cmd+S", with modifiers in the usual macOS order.
 	static func shortcut(keyCode: Int, modifiers: [String]) -> String {
 		let parts = modifierTitles.filter { modifiers.contains($0.name) }.map { $0.title }
 		return (parts + [key(keyCode)]).joined(separator: "+")
 	}
 
+	/// Translates a key code with the current layout and without dead keys, so the
+	/// label matches the keycap and not a half-typed accent.
+	/// - Parameter keyCode: A virtual key code.
+	/// - Returns: The character, or nil if the layout has none.
 	private static func layoutCharacter(_ keyCode: Int) -> String? {
 		guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
 			let pointer = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return nil }

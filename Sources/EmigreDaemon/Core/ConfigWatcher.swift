@@ -20,6 +20,8 @@ final class ConfigWatcher {
 	private(set) var lastError: String?
 	private(set) var warnings: [String] = []
 
+	/// Creates the watcher.
+	///
 	/// - Parameter onChange: Called with each valid configuration, including the first.
 	init(onChange: @escaping (AppConfig) -> Void) {
 		self.onChange = onChange
@@ -37,6 +39,8 @@ final class ConfigWatcher {
 		self.timer = timer
 	}
 
+	/// Fingerprints config.json.
+	///
 	/// - Returns: A fingerprint of the file (device, inode, size, mtime, ctime), or `nil` if missing.
 	private func signature() -> Signature? {
 		var info = stat()

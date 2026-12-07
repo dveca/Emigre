@@ -11,6 +11,8 @@ private let maxRequestBytes = 8 * 1024
 private final class BridgeEndpoint: NSObject, FinderBridge {
 	private let actions: FinderActions
 
+	/// Creates the endpoint for one connection.
+	///
 	/// - Parameter actions: Performs the decoded requests.
 	init(_ actions: FinderActions) {
 		self.actions = actions
@@ -41,6 +43,8 @@ final class FinderBridgeListener: NSObject, NSXPCListenerDelegate {
 	private let listener = NSXPCListener(machServiceName: finderServiceName)
 	private let actions: FinderActions
 
+	/// Creates the listener.
+	///
 	/// - Parameter actions: Performs the decoded requests.
 	init(actions: FinderActions) {
 		self.actions = actions

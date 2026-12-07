@@ -45,10 +45,15 @@ public struct ThemeConfig: Equatable {
 		(systemPreset, [:])
 	]
 
+	/// The preset names in display order.
 	public static var presetNames: [String] {
 		presets.map { $0.name }
 	}
 
+	/// Looks up a preset's colors.
+	///
+	/// - Parameter name: A preset name.
+	/// - Returns: The preset's color tokens, or an empty dictionary for System or an unknown name.
 	public static func presetTokens(_ name: String) -> [String: String] {
 		presets.first { $0.name == name }?.tokens ?? [:]
 	}
@@ -57,20 +62,26 @@ public struct ThemeConfig: Equatable {
 	// Valid tokens written in the file, normalized to upper case.
 	public var tokens: [String: String] = [:]
 
+	/// Creates a theme with the default preset and no overrides.
 	public init() {}
 
-	// The value to draw with: the file's token, else the preset's. Nil for
-	// System without an override.
+	/// The value to draw with: the file's token, else the preset's.
+	/// - Parameter key: One of `tokenKeys`.
+	/// - Returns: A hex color, or nil for System without an override (the app then uses system colors).
 	public func value(_ key: String) -> String? {
 		tokens[key] ?? ThemeConfig.presetTokens(preset)[key]
 	}
 
+	/// The preset name plus the tokens changed from it, for the daemon log.
 	public var summary: String {
 		let custom = ThemeConfig.tokenKeys.filter { tokens[$0] != nil && tokens[$0] != ThemeConfig.presetTokens(preset)[$0] }
 		return "preset=\"\(preset)\"" + (custom.isEmpty ? "" : " custom=" + custom.joined(separator: ","))
 	}
 
-	// "#RRGGBB" or "#RRGGBBAA", upper-cased; nil if it is neither.
+	/// Normalizes hex color text.
+	///
+	/// - Parameter text: Text typed or read from the file.
+	/// - Returns: "#RRGGBB" or "#RRGGBBAA" in upper case, or nil if it is neither.
 	public static func normalizedHex(_ text: String) -> String? {
 		let trimmed = text.trimmingCharacters(in: .whitespaces)
 		guard trimmed.hasPrefix("#") else { return nil }
@@ -80,7 +91,9 @@ public struct ThemeConfig: Equatable {
 		return "#" + digits.uppercased()
 	}
 
-	// Red, green, blue and alpha from 0 to 1.
+	/// Splits a hex color into channels.
+	/// - Parameter hex: "#RRGGBB" or "#RRGGBBAA".
+	/// - Returns: Red, green, blue and alpha from 0 to 1, or nil if the text is not a color.
 	public static func components(_ hex: String) -> (red: Double, green: Double, blue: Double, alpha: Double)? {
 		guard let normal = normalizedHex(hex), let value = UInt64(normal.dropFirst(), radix: 16) else { return nil }
 		let hasAlpha = normal.count == 9
@@ -89,7 +102,12 @@ public struct ThemeConfig: Equatable {
 			hasAlpha ? Double(value & 0xFF) / 255 : 1)
 	}
 
-	// Never throws: unknown presets, keys and malformed colors are warnings.
+	/// Reads the theme section. Never throws: a bad theme must not stop zoom or
+	/// the hotkeys, so unknown presets, keys and malformed colors become warnings.
+	/// - Parameters:
+	///   - value: The raw value of the "theme" key.
+	///   - warnings: Receives a message for each ignored item.
+	/// - Returns: The parsed theme.
 	public static func parse(_ value: Any, _ warnings: inout [String]) -> ThemeConfig {
 		var config = ThemeConfig()
 		guard let object = value as? [String: Any] else {
@@ -115,9 +133,13 @@ public struct ThemeConfig: Equatable {
 		return config
 	}
 
-	// The theme object after choosing a preset. Keys the app does not know are
-	// kept. A named preset writes all of its tokens, so the file shows every
-	// color and each can be edited by hand; System writes none.
+	/// Builds the theme object after the user picks a preset. Keys the app does not
+	/// know are kept. A named preset writes all of its tokens, so the file shows
+	/// every color and each can be edited by hand; System writes none.
+	/// - Parameters:
+	///   - name: The chosen preset.
+	///   - existing: The current theme object, if any.
+	/// - Returns: The new theme object.
 	public static func node(selecting name: String, in existing: JSONNode?) -> JSONNode {
 		var members = existing?.members ?? []
 		members.removeAll { $0.key == "preset" || tokenKeys.contains($0.key) }

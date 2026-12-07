@@ -25,6 +25,12 @@ public struct Hotkey: Equatable {
 	public var keyCode: Int64
 	public var modifiers: CGEventFlags = [.maskControl, .maskAlternate, .maskCommand]
 
+	/// Creates a hotkey.
+	///
+	/// - Parameters:
+	///   - enabled: Whether the hotkey is active.
+	///   - keyCode: The virtual key code, 0 to 127.
+	///   - modifiers: The modifiers that must be held, and no others.
 	public init(enabled: Bool = true, keyCode: Int64,
 		modifiers: CGEventFlags = [.maskControl, .maskAlternate, .maskCommand]) {
 		self.enabled = enabled
@@ -32,15 +38,18 @@ public struct Hotkey: Equatable {
 		self.modifiers = modifiers
 	}
 
-	// Two shortcuts collide when these match.
+	/// Two shortcuts collide when these match.
+	/// - Returns: The key code and modifier bits as text.
 	public var shortcutID: String {
 		"\(keyCode)/\(modifiers.rawValue)"
 	}
 
+	/// The held modifiers as the names used in config.json, in file order.
 	public var modifierNames: [String] {
 		modifierFlags.filter { modifiers.contains($0.flag) }.map { $0.name }
 	}
 
+	/// A short text such as "control+option+command+keyCode 1", for the log.
 	public var summary: String {
 		"\(modifierNames.joined(separator: "+"))+keyCode \(keyCode)"
 	}
@@ -53,6 +62,12 @@ public struct CustomHotkey {
 	public var command: String
 }
 
+/// Checks a key code from the file.
+/// - Parameters:
+///   - code: The number written in config.json.
+///   - name: The key path, for the error message.
+/// - Returns: The code as the event tap reports it.
+/// - Throws: ConfigError if it is outside 0 to 127.
 public func parseKeyCode(_ code: Int, _ name: String) throws -> Int64 {
 	guard (0...127).contains(code) else {
 		throw ConfigError(reason: "\(name).keyCode must be 0 to 127")
@@ -60,6 +75,12 @@ public func parseKeyCode(_ code: Int, _ name: String) throws -> Int64 {
 	return Int64(code)
 }
 
+/// Converts modifier names to event flags.
+/// - Parameters:
+///   - names: Names such as "control" and "option".
+///   - name: The key path, for the error message.
+/// - Returns: The combined flags.
+/// - Throws: ConfigError for an unknown name, or when no Control, Option or Command is included.
 public func parseModifiers(_ names: [String], _ name: String) throws -> CGEventFlags {
 	var flags = CGEventFlags()
 	for modifier in names {
@@ -91,8 +112,10 @@ public struct HotkeyConfig {
 	public var bindings = HotkeyConfig.defaults
 	public var custom: [CustomHotkey] = []
 
+	/// Creates a configuration with the default shortcuts.
 	public init() {}
 
+	/// One line listing every shortcut, for the daemon log.
 	public var summary: String {
 		let builtIn = HotkeyAction.allCases.map { action in
 			let key = bindings[action]!
@@ -119,6 +142,13 @@ public struct HotkeyConfig {
 		var command: String
 	}
 
+	/// Validates the hotkeys section. Two enabled built-in shortcuts that match
+	/// reject the whole file, because one of them could never fire.
+	/// - Parameters:
+	///   - object: The section's JSON object.
+	///   - warnings: Receives non-fatal messages.
+	/// - Returns: The configuration.
+	/// - Throws: ConfigError for an invalid or conflicting entry.
 	public static func parse(_ object: [String: Any], _ warnings: inout [String]) throws -> HotkeyConfig {
 		let known = Set(HotkeyAction.allCases.map { $0.rawValue } + ["custom", "enabled"])
 		warnUnknownKeys(object, known: known, in: "hotkeys.", &warnings)
@@ -158,7 +188,11 @@ public struct HotkeyConfig {
 		return config
 	}
 
-	// A bad custom entry is skipped with a warning; everything else still applies.
+	/// Adds the custom shortcuts. A bad or conflicting entry is skipped with a
+	/// warning so one typo does not disable the others.
+	/// - Parameters:
+	///   - value: The value of the "custom" key.
+	///   - warnings: Receives a message for each skipped entry.
 	private mutating func parseCustom(_ value: Any, _ warnings: inout [String]) {
 		guard let entries = value as? [Any] else {
 			warnings.append("hotkeys.custom must be an array; ignored")

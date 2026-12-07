@@ -9,6 +9,9 @@ import SwiftUI
 struct FileSignature: Equatable {
 	let values: [Int64]
 
+	/// Reads the identity of config.json the way the daemon does. A save by another
+	/// program changes at least one of these numbers.
+	/// - Returns: The fingerprint, or nil if the file does not exist.
 	static func current() -> FileSignature? {
 		var info = stat()
 		guard stat(configPath, &info) == 0 else { return nil }
@@ -41,6 +44,8 @@ struct HotkeyValue: Equatable {
 	var keyCode: Int
 	var modifiers: [String]
 
+	/// The key used to detect two hotkeys that collide.
+	/// - Returns: The key code and modifiers as text, or nil if a modifier name is invalid.
 	var shortcutID: String? {
 		guard let flags = try? parseModifiers(modifiers, "") else { return nil }
 		return Hotkey(keyCode: Int64(keyCode), modifiers: flags).shortcutID
@@ -71,20 +76,25 @@ final class ConfigDocument: ObservableObject {
 	@Published private(set) var theme = Theme.standard
 	private var diskSignature: FileSignature?
 
+	/// true when there are edits that are not saved.
 	var isDirty: Bool {
 		root != saved
 	}
 
+	/// false when the file could not be parsed, so a pane never overwrites a broken file.
 	var canEdit: Bool {
 		loadError == nil
 	}
 
+	/// true when there is something to write and the document is valid.
 	var canSave: Bool {
 		canEdit && (isDirty || fileMissing) && validation.errors.isEmpty
 	}
 
 	// MARK: Loading and saving
 
+	/// Reads config.json into the document, discarding edits. A missing file starts
+	/// from the defaults and stays unwritten until Save; an unparsable file locks editing.
 	func load() {
 		applyState = .none
 		saveError = nil
@@ -118,8 +128,8 @@ final class ConfigDocument: ObservableObject {
 		diskSignature = signature
 	}
 
-	// Called when the app becomes active. Unedited documents follow the file;
-	// edited ones show a conflict instead of losing either side.
+	/// Called when the app becomes active. An unedited document follows the file;
+	/// an edited one flags a conflict instead of losing either side.
 	func checkDisk() {
 		let signature = FileSignature.current()
 		guard signature != diskSignature else { return }
@@ -130,16 +140,20 @@ final class ConfigDocument: ObservableObject {
 		}
 	}
 
+	/// Throws away unsaved edits.
 	func revert() {
 		root = saved
 		saveError = nil
 	}
 
+	/// Marks the current state as saved without writing, for example before reloading.
 	func discardChanges() {
 		saved = root
 	}
 
-	// Returns the time of the write, or nil (the reason is in saveError or externalChange).
+	/// Writes the document to disk.
+	/// - Parameter force: true to overwrite even if another program changed the file.
+	/// - Returns: The time of the write, or nil if nothing was written (see saveError and externalChange).
 	func save(force: Bool = false) -> Date? {
 		guard canEdit, validation.errors.isEmpty else { return nil }
 		if !force && FileSignature.current() != diskSignature {
@@ -160,9 +174,11 @@ final class ConfigDocument: ObservableObject {
 		}
 	}
 
-	// A temporary file in the same folder, renamed over the old one: EmigreDaemon and
-	// the Finder extension never see a half written file. A symlinked config.json
-	// stays a symlink; its target is replaced.
+	/// Writes through a temporary file and a rename, so the daemon and the Finder
+	/// extension never read a half-written file. A symlinked config.json stays a
+	/// symlink and its target is replaced; the permissions are kept.
+	/// - Parameter text: The full file text.
+	/// - Throws: A Cocoa or POSIX error if the write or rename fails.
 	private func writeAtomically(_ text: String) throws {
 		var target = configPath
 		if let destination = try? FileManager.default.destinationOfSymbolicLink(atPath: configPath) {
@@ -190,6 +206,9 @@ final class ConfigDocument: ObservableObject {
 
 	// MARK: Validation (the daemon's own parser, plus shortcut conflicts)
 
+	/// Re-checks the whole document with the daemon's own parser and looks for
+	/// shortcut conflicts, so Save is refused for anything the daemon would reject.
+	/// Also refreshes the theme so color edits show at once.
 	private func revalidate() {
 		var result = Validation()
 		let text = root.serialized()
@@ -242,6 +261,10 @@ final class ConfigDocument: ObservableObject {
 		}
 	}
 
+	/// Describes a shortcut conflict for the UI.
+	///
+	/// - Parameter key: A hotkey as edited.
+	/// - Returns: A message naming the other hotkeys that use the same shortcut, or nil if none.
 	func conflict(for key: HotkeyValue) -> String? {
 		guard key.enabled, let id = key.shortcutID, let list = validation.conflicts[id] else { return nil }
 		return "Also used by " + list.joined(separator: ", ")
@@ -249,8 +272,12 @@ final class ConfigDocument: ObservableObject {
 
 	// MARK: Generic access
 
-	// Writes value at path. A key the file did not have is left out again when it
-	// is set back to its default, so toggling twice leaves the document clean.
+	/// Writes a value at a path. A key the file did not have is left out again when
+	/// it is set back to its default, so toggling twice leaves the document clean.
+	/// - Parameters:
+	///   - path: Where to write.
+	///   - value: The new value.
+	///   - defaultValue: The value that means "not written", if any.
 	func write(_ path: JSONPath, _ value: JSONNode, defaultValue: JSONNode? = nil) {
 		if let defaultValue = defaultValue, value == defaultValue, saved[path] == nil {
 			root[path] = nil
@@ -263,7 +290,8 @@ final class ConfigDocument: ObservableObject {
 		root[path] = value
 	}
 
-	// Removes objects that only exist because an editor created them and are now empty.
+	/// Removes objects that only exist because an editor created them and are now empty.
+	/// - Parameter path: The path whose parents to clean up.
 	private func pruneEmptyObjects(_ path: JSONPath) {
 		var parent = Array(path.dropLast())
 		while !parent.isEmpty, saved[parent] == nil, root[parent]?.members?.isEmpty == true {
@@ -272,22 +300,48 @@ final class ConfigDocument: ObservableObject {
 		}
 	}
 
+	/// Reads a boolean setting.
+	///
+	/// - Parameters:
+	///   - path: Where to read.
+	///   - fallback: The value when the key is absent.
+	/// - Returns: The stored boolean or the fallback.
 	func bool(_ path: JSONPath, _ fallback: Bool) -> Bool {
 		root[path]?.boolValue ?? fallback
 	}
 
+	/// Makes a binding for a boolean setting.
+	///
+	/// - Parameters:
+	///   - path: Where the value lives.
+	///   - fallback: Supplies the default, which may depend on other settings.
+	/// - Returns: A binding for a switch.
 	func boolBinding(_ path: JSONPath, _ fallback: @escaping () -> Bool) -> Binding<Bool> {
 		Binding(
 			get: { self.root[path]?.boolValue ?? fallback() },
 			set: { self.write(path, .bool($0), defaultValue: .bool(fallback())) })
 	}
 
+	/// Makes a binding for a whole-number setting.
+	///
+	/// - Parameters:
+	///   - path: Where the value lives.
+	///   - fallback: The default.
+	///   - range: Written values are clamped to it.
+	/// - Returns: A binding for a stepper or field.
 	func intBinding(_ path: JSONPath, _ fallback: Int, in range: ClosedRange<Int>) -> Binding<Int> {
 		Binding(
 			get: { self.root[path]?.intValue ?? fallback },
 			set: { self.write(path, .int(min(max($0, range.lowerBound), range.upperBound)), defaultValue: .int(fallback)) })
 	}
 
+	/// Makes a binding for a decimal setting.
+	///
+	/// - Parameters:
+	///   - path: Where the value lives.
+	///   - fallback: The default.
+	///   - range: Written values are clamped to it.
+	/// - Returns: A binding for a slider or field.
 	func doubleBinding(_ path: JSONPath, _ fallback: Double, in range: ClosedRange<Double>) -> Binding<Double> {
 		Binding(
 			get: { self.root[path]?.doubleValue ?? fallback },
@@ -297,13 +351,23 @@ final class ConfigDocument: ObservableObject {
 			})
 	}
 
+	/// Makes a binding for a text setting.
+	///
+	/// - Parameters:
+	///   - path: Where the value lives.
+	///   - fallback: The default.
+	/// - Returns: A binding for a text field.
 	func stringBinding(_ path: JSONPath, _ fallback: String) -> Binding<String> {
 		Binding(
 			get: { self.root[path]?.stringValue ?? fallback },
 			set: { self.write(path, .string($0), defaultValue: .string(fallback)) })
 	}
 
-	// Replaces an array, keeping its one-line layout while it still fits.
+	/// Replaces an array, keeping its one-line layout while it still fits.
+	/// - Parameters:
+	///   - path: Where the array lives.
+	///   - items: The new items.
+	///   - defaultValue: The items that mean "not written", if any.
 	func setArray(_ path: JSONPath, _ items: [JSONNode], defaultValue: [JSONNode]? = nil) {
 		var inline: Bool? = nil
 		if case .array(_, let flag)? = root[path] {
@@ -324,10 +388,14 @@ final class ConfigDocument: ObservableObject {
 
 	// MARK: Zoom
 
+	/// The apps where scroll zoom is off (REAPER by default), as written or defaulted.
 	var excludedBundleIDs: [String] {
 		root[["zoom", "excludedBundleIDs"]]?.stringArray ?? ZoomConfig.defaultExcludedBundleIDs
 	}
 
+	/// Stores the apps where scroll zoom is off.
+	///
+	/// - Parameter ids: The bundle identifiers to exclude.
 	func setExcludedBundleIDs(_ ids: [String]) {
 		setArray(["zoom", "excludedBundleIDs"], ids.map { .string($0) },
 			defaultValue: ZoomConfig.defaultExcludedBundleIDs.map { .string($0) })
@@ -335,6 +403,10 @@ final class ConfigDocument: ObservableObject {
 
 	// MARK: Hotkeys
 
+	/// Reads a built-in hotkey as the editor shows it.
+	///
+	/// - Parameter action: A built-in action.
+	/// - Returns: Its shortcut, with defaults filled in for missing keys.
 	func builtinHotkey(_ action: HotkeyAction) -> HotkeyValue {
 		let fallback = HotkeyConfig.defaults[action]!
 		let path: JSONPath = ["hotkeys", .key(action.rawValue)]
@@ -349,6 +421,10 @@ final class ConfigDocument: ObservableObject {
 			modifiers: entry[["modifiers"]]?.stringArray ?? fallback.modifierNames)
 	}
 
+	/// Writes a built-in shortcut, leaving it out of the file while it equals the default.
+	/// - Parameters:
+	///   - action: The built-in action.
+	///   - value: The shortcut as edited.
 	func setBuiltinHotkey(_ action: HotkeyAction, _ value: HotkeyValue) {
 		let path: JSONPath = ["hotkeys", .key(action.rawValue)]
 		let fallback = HotkeyConfig.defaults[action]!
@@ -376,10 +452,15 @@ final class ConfigDocument: ObservableObject {
 
 	private let customPath: JSONPath = ["hotkeys", "custom"]
 
+	/// The number of custom hotkeys.
 	var customCount: Int {
 		root[customPath]?.arrayValue?.count ?? 0
 	}
 
+	/// Reads one custom hotkey as the editor shows it.
+	///
+	/// - Parameter index: Position in the custom list.
+	/// - Returns: The custom hotkey, with defaults filled in.
 	func custom(_ index: Int) -> CustomHotkeyValue {
 		let entry = root[customPath + [.index(index)]]
 		return CustomHotkeyValue(
@@ -391,6 +472,11 @@ final class ConfigDocument: ObservableObject {
 			command: entry?[["command"]]?.stringValue ?? "")
 	}
 
+	/// Writes one edited custom hotkey.
+	///
+	/// - Parameters:
+	///   - index: Position in the custom list; ignored if it is not an object.
+	///   - value: The edited hotkey.
 	func setCustom(_ index: Int, _ value: CustomHotkeyValue) {
 		let path = customPath + [.index(index)]
 		guard root[path]?.members != nil else { return }
@@ -403,10 +489,15 @@ final class ConfigDocument: ObservableObject {
 		write(path + ["command"], .string(value.command))
 	}
 
+	/// Reads the raw custom hotkey list.
+	///
+	/// - Returns: The raw custom hotkey nodes.
 	private func customNodes() -> [JSONNode] {
 		root[customPath]?.arrayValue ?? []
 	}
 
+	/// Stores the list, dropping the key again if it was never in the file and is empty.
+	/// - Parameter nodes: The custom hotkey nodes.
 	private func setCustomNodes(_ nodes: [JSONNode]) {
 		if nodes.isEmpty && saved[customPath] == nil {
 			root[customPath] = nil
@@ -416,7 +507,8 @@ final class ConfigDocument: ObservableObject {
 		setArray(customPath, nodes)
 	}
 
-	// A new entry takes the first free Ctrl+Opt+Cmd letter, so it never collides.
+	/// Adds a custom hotkey. A new entry takes the first free Ctrl+Opt+Cmd letter, so
+	/// it never collides with an existing shortcut.
 	func addCustom() {
 		var used = Set<String>()
 		for action in HotkeyAction.allCases where builtinHotkey(action).enabled {
@@ -440,6 +532,9 @@ final class ConfigDocument: ObservableObject {
 		setCustomNodes(customNodes() + [entry])
 	}
 
+	/// Deletes a custom hotkey.
+	///
+	/// - Parameter index: The entry to delete.
 	func removeCustom(_ index: Int) {
 		var nodes = customNodes()
 		guard nodes.indices.contains(index) else { return }
@@ -447,6 +542,9 @@ final class ConfigDocument: ObservableObject {
 		setCustomNodes(nodes)
 	}
 
+	/// Copies an entry just below the original, switched off so the copy does not
+	/// collide with it.
+	/// - Parameter index: The entry to copy.
 	func duplicateCustom(_ index: Int) {
 		var nodes = customNodes()
 		guard nodes.indices.contains(index) else { return }
@@ -460,6 +558,11 @@ final class ConfigDocument: ObservableObject {
 		setCustomNodes(nodes)
 	}
 
+	/// Moves a custom hotkey up or down.
+	///
+	/// - Parameters:
+	///   - index: The entry to move.
+	///   - offset: How many places up (negative) or down.
 	func moveCustom(_ index: Int, by offset: Int) {
 		var nodes = customNodes()
 		let target = index + offset
@@ -470,15 +573,20 @@ final class ConfigDocument: ObservableObject {
 
 	// MARK: Finder menu
 
+	/// The default for Paste as Link and New Link when they are not written out.
 	var finderLinksDefault: Bool {
 		bool(["finder", "links"], true)
 	}
 
+	/// The file types offered in the New File menu.
 	var newFileTypes: [NewFileType] {
 		guard let names = root[["finder", "newFile", "types"]]?.stringArray else { return NewFileType.defaultTypes }
 		return names.compactMap(NewFileType.init(rawValue:))
 	}
 
+	/// Stores the New File types.
+	///
+	/// - Parameter types: The types to offer, in menu order.
 	func setNewFileTypes(_ types: [NewFileType]) {
 		setArray(["finder", "newFile", "types"], types.map { .string($0.rawValue) },
 			defaultValue: NewFileType.defaultTypes.map { .string($0.rawValue) })
@@ -486,11 +594,14 @@ final class ConfigDocument: ObservableObject {
 
 	private let appsPath: JSONPath = ["finder", "openHere", "apps"]
 
-	// Shorthand strings or { "label", "app" } objects, in menu order.
+	/// Shorthand strings or { "label", "app" } objects, in menu order.
 	var openApps: [JSONNode] {
 		root[appsPath]?.arrayValue ?? OpenApp.allCases.map { .string($0.rawValue) }
 	}
 
+	/// Stores the Open Here entries.
+	///
+	/// - Parameter nodes: The Open Here entries, in menu order.
 	func setOpenApps(_ nodes: [JSONNode]) {
 		setArray(appsPath, nodes, defaultValue: OpenApp.allCases.map { .string($0.rawValue) })
 	}
@@ -499,7 +610,7 @@ final class ConfigDocument: ObservableObject {
 
 	private let themePath: JSONPath = ["theme"]
 
-	// The theme section as Emigre.app reads it (the same rules as ThemeConfig.parse).
+	/// The theme section as Emigre.app reads it, using the same rules as ThemeConfig.parse.
 	var themeConfig: ThemeConfig {
 		var config = ThemeConfig()
 		guard let node = root[themePath], node.members != nil else { return config }
@@ -514,12 +625,14 @@ final class ConfigDocument: ObservableObject {
 		return config
 	}
 
+	/// The name of the selected preset.
 	var themePreset: String {
 		themeConfig.preset
 	}
 
-	// Writes the preset and its colors. Picking the default again in a file
-	// that had no theme section leaves the file without one.
+	/// Writes the preset and its colors. Picking the default again in a file that had
+	/// no theme section leaves the file without one.
+	/// - Parameter name: A preset name.
 	func selectThemePreset(_ name: String) {
 		if name == ThemeConfig.defaultPreset && saved[themePath] == nil {
 			root[themePath] = nil
@@ -531,11 +644,18 @@ final class ConfigDocument: ObservableObject {
 		}
 	}
 
-	// The color drawn for key: the file's value, the preset's, or the system's.
+	/// Reads the color for a theme token.
+	///
+	/// - Parameter key: A color token.
+	/// - Returns: The color drawn for it: the file's value, the preset's, or the system's.
 	func themeHex(_ key: String) -> String {
 		themeConfig.value(key) ?? Theme.systemHex(key)
 	}
 
+	/// Makes a binding for a theme color.
+	///
+	/// - Parameter key: A color token.
+	/// - Returns: A binding for a hex field. Editing writes the whole preset first, so the file lists every color.
 	func themeHexBinding(_ key: String) -> Binding<String> {
 		Binding(
 			get: { self.themeHex(key) },
@@ -548,7 +668,7 @@ final class ConfigDocument: ObservableObject {
 			})
 	}
 
-	// Tokens whose value differs from the preset's.
+	/// The tokens whose value differs from the preset's.
 	var customizedThemeKeys: [String] {
 		let config = themeConfig
 		let preset = ThemeConfig.presetTokens(config.preset)

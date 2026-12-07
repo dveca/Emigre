@@ -8,11 +8,12 @@ struct ProcessResult {
 	var output: String
 	var error: String
 
+	/// true if the process exited with status 0.
 	var ok: Bool {
 		status == 0
 	}
 
-	// Both streams, for messages shown to the user.
+	/// Both streams, trimmed, for messages shown to the user.
 	var text: String {
 		[output, error].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
 			.filter { !$0.isEmpty }.joined(separator: "\n")
@@ -21,6 +22,9 @@ struct ProcessResult {
 
 private final class Box<Value>: @unchecked Sendable {
 	var value: Value
+	/// Creates a box holding a value.
+	///
+	/// - Parameter value: The initial value.
 	init(_ value: Value) {
 		self.value = value
 	}
@@ -32,6 +36,12 @@ enum ProcessRunner {
 	static let launchctl = "/bin/launchctl"
 	static let pluginkit = "/usr/bin/pluginkit"
 
+	/// Runs a tool without a shell, so no argument is ever interpreted.
+	/// - Parameters:
+	///   - path: The absolute path of the executable.
+	///   - arguments: Its arguments.
+	///   - timeout: Seconds before the process is terminated.
+	/// - Returns: The exit status and both output streams.
 	static func run(_ path: String, _ arguments: [String], timeout: TimeInterval = 15) async -> ProcessResult {
 		await withCheckedContinuation { continuation in
 			DispatchQueue.global(qos: .userInitiated).async {
@@ -40,6 +50,12 @@ enum ProcessRunner {
 		}
 	}
 
+	/// Blocking version of `run`. Both pipes are drained at once, so a full pipe can never stall the tool, and a watchdog ends a hung process.
+	/// - Parameters:
+	///   - path: The absolute path of the executable.
+	///   - arguments: Its arguments.
+	///   - timeout: Seconds before the process is terminated.
+	/// - Returns: The result; status -1 if the tool could not start.
 	private static func runNow(_ path: String, _ arguments: [String], timeout: TimeInterval) -> ProcessResult {
 		let process = Process()
 		process.executableURL = URL(fileURLWithPath: path)

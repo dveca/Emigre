@@ -2,7 +2,9 @@
 
 import Foundation
 
-// The real home folder. NSHomeDirectory() is the container inside the sandbox.
+/// The user's real home folder, found through the password database because
+/// NSHomeDirectory() is the app container inside the sandbox.
+/// - Returns: The home folder path.
 public func realHomeDirectory() -> String {
 	if let entry = getpwuid(getuid()), let dir = entry.pointee.pw_dir {
 		return String(cString: dir)
@@ -23,17 +25,34 @@ public let maxConfigBytes = 64 * 1024
 
 public struct ConfigError: Error {
 	public let reason: String
+	/// Creates a config error.
+	///
+	/// - Parameter reason: A message for the user, shown in Emigre.app and the log.
 	public init(reason: String) {
 		self.reason = reason
 	}
 }
 
+/// Adds a warning for each key that is not known, so a typo is visible but
+/// never fatal.
+/// - Parameters:
+///   - object: The section being checked.
+///   - known: The keys that are valid there.
+///   - section: A prefix for the message ("zoom." or "" for the top level).
+///   - warnings: Receives the messages.
 public func warnUnknownKeys(_ object: [String: Any], known: Set<String>, in section: String, _ warnings: inout [String]) {
 	for key in object.keys.sorted() where !known.contains(key) {
 		warnings.append("unknown key \"\(section)\(key)\" ignored")
 	}
 }
 
+/// Decodes a section object into a Codable type.
+/// - Parameters:
+///   - type: The type to decode.
+///   - object: The section's JSON object.
+///   - name: The section name, for the error message.
+/// - Returns: The decoded value.
+/// - Throws: ConfigError naming the field with a wrong type.
 public func decodeSection<T: Decodable>(_ type: T.Type, _ object: [String: Any], _ name: String) throws -> T {
 	do {
 		let data = try JSONSerialization.data(withJSONObject: object)
@@ -45,6 +64,9 @@ public func decodeSection<T: Decodable>(_ type: T.Type, _ object: [String: Any],
 	}
 }
 
+/// Reads config.json with checks that keep a bad file from hurting the daemon.
+/// - Returns: The file contents.
+/// - Throws: ConfigError if it is missing, not a regular file, over 64 KB or unreadable.
 public func readConfigData() throws -> Data {
 	var info = stat()
 	guard stat(configPath, &info) == 0 else {

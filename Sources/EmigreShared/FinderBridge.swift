@@ -16,6 +16,8 @@ public let legacyExtensionID = "com.dveca.DVDaemonFinder.FinderSync"
 
 /// What the sandboxed Finder extension may ask of the daemon.
 @objc public protocol FinderBridge {
+	/// Performs a Finder request.
+	///
 	/// - Parameters:
 	///   - request: A JSON encoded FinderRequest.
 	///   - reply: Receives a JSON encoded FinderReply.
@@ -37,6 +39,14 @@ public struct FinderRequest: Codable {
 	public var app: OpenApp?
 	public var custom: CustomApp?
 
+	/// Creates a request; the optional parameters are the details an action needs.
+	/// - Parameters:
+	///   - action: What to do.
+	///   - folder: The folder it applies to.
+	///   - type: The file type, for newFile.
+	///   - template: The template name, for newFromTemplate.
+	///   - app: The built-in app, for openHere.
+	///   - custom: The user-added app, for openHere.
 	public init(action: FinderAction, folder: String, type: NewFileType? = nil, template: String? = nil,
 		app: OpenApp? = nil, custom: CustomApp? = nil) {
 		self.action = action
@@ -52,6 +62,11 @@ public struct FinderRequest: Codable {
 public struct FinderReply: Codable {
 	public var ok: Bool
 	public var message: String
+	/// Creates a reply.
+	///
+	/// - Parameters:
+	///   - ok: true if the action worked.
+	///   - message: A short description for the log.
 	public init(ok: Bool, message: String) {
 		self.ok = ok
 		self.message = message

@@ -33,6 +33,9 @@ public enum MinimalDocx {
 			""")
 	]
 
+	/// Builds the empty Word document.
+	///
+	/// - Returns: The bytes of an empty Word document (a stored ZIP of the parts Word needs).
 	public static func data() -> Data {
 		ZipWriter.stored(parts.map { ($0.name, Data($0.text.utf8)) })
 	}
@@ -52,6 +55,10 @@ enum ZipWriter {
 		return value
 	}
 
+	/// Computes a CRC-32.
+	///
+	/// - Parameter data: The bytes to checksum.
+	/// - Returns: The standard CRC-32 that ZIP stores for each entry.
 	static func crc32(_ data: Data) -> UInt32 {
 		var crc: UInt32 = 0xFFFF_FFFF
 		for byte in data {
@@ -60,17 +67,29 @@ enum ZipWriter {
 		return crc ^ 0xFFFF_FFFF
 	}
 
+	/// Appends a little-endian 16-bit value, as ZIP requires.
+	/// - Parameters:
+	///   - value: The number.
+	///   - data: The buffer to append to.
 	private static func append16(_ value: UInt16, to data: inout Data) {
 		data.append(UInt8(value & 0xFF))
 		data.append(UInt8(value >> 8))
 	}
 
+	/// Appends a little-endian 32-bit value, as ZIP requires.
+	/// - Parameters:
+	///   - value: The number.
+	///   - data: The buffer to append to.
 	private static func append32(_ value: UInt32, to data: inout Data) {
 		for shift in stride(from: 0, to: 32, by: 8) {
 			data.append(UInt8((value >> UInt32(shift)) & 0xFF))
 		}
 	}
 
+	/// Builds a ZIP archive of uncompressed entries. The fixed timestamp keeps the
+	/// output identical on every run.
+	/// - Parameter entries: File names and contents, in archive order.
+	/// - Returns: The archive bytes.
 	static func stored(_ entries: [(name: String, data: Data)]) -> Data {
 		var archive = Data()
 		var directory = Data()

@@ -6,6 +6,7 @@ import SwiftUI
 struct HotkeysView: View {
 	@EnvironmentObject private var config: ConfigDocument
 
+	/// The built-in hotkeys and the custom command section.
 	var body: some View {
 		PaneScroll {
 			Hint("A hotkey's keys are swallowed globally while it is on. Shortcuts need Control, Option or Command. While you record one, EmigreDaemon pauses its hotkeys so the keys reach this window.")
@@ -36,6 +37,7 @@ private struct BuiltinHotkeyRow: View {
 	let action: HotkeyAction
 	@EnvironmentObject private var config: ConfigDocument
 
+	/// One built-in hotkey: switch, shortcut recorder and conflict message.
 	var body: some View {
 		let value = config.builtinHotkey(action)
 		VStack(alignment: .leading, spacing: 6) {
@@ -67,12 +69,15 @@ private struct CustomHotkeySection: View {
 	let count: Int
 	@EnvironmentObject private var config: ConfigDocument
 
+	/// Applies an edit to the custom hotkey at `index` and writes it back.
+	/// - Parameter change: Edits the value in place.
 	private func update(_ change: (inout CustomHotkeyValue) -> Void) {
 		var value = config.custom(index)
 		change(&value)
 		config.setCustom(index, value)
 	}
 
+	/// The custom hotkeys: one editable row per entry and an Add button.
 	var body: some View {
 		let value = config.custom(index)
 		DVSection(value.name.isEmpty ? "Custom Hotkey \(index + 1)" : value.name) {

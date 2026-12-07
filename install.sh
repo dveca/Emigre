@@ -37,9 +37,17 @@ LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchS
 # "security find-identity -v -p codesigning" to keep permissions across rebuilds.
 SIGN_IDENTITY="${EMIGRE_SIGN_IDENTITY:--}"
 
+# Prints an error and exits.
+# Arguments:
+#	$*  the message
+# Returns: never; exits with status 1.
 die() { echo "error: $*" >&2; exit 1; }
 
-# bootout can finish asynchronously, so wait until the service is gone.
+# Stops a LaunchAgent and waits until launchd has dropped it, because
+# bootout can finish asynchronously and a later bootstrap would fail.
+# Arguments:
+#	$1  the launchd label to stop
+# Returns: 0 once stopped (or not loaded); exits via die after 10 s.
 stop_agent() {
 	launchctl print "$DOMAIN/$1" >/dev/null 2>&1 || return 0
 	launchctl bootout "$DOMAIN/$1" 2>/dev/null || true
@@ -50,6 +58,10 @@ stop_agent() {
 	die "could not stop $1"
 }
 
+# Enables and bootstraps the Emigre LaunchAgent, retrying because launchd
+# may still be tearing down the previous instance.
+# Arguments: none (uses $LABEL, $DOMAIN and $PLIST)
+# Returns: 0 once loaded; exits via die after 5 tries.
 start_agent() {
 	launchctl enable "$DOMAIN/$LABEL"
 	for _ in 1 2 3 4 5; do
@@ -59,20 +71,27 @@ start_agent() {
 	die "launchctl bootstrap failed for $PLIST"
 }
 
+# Builds the release products and records where they are.
+# Arguments: none
+# Sets: BIN_DIR (build folder) and BUILT (the daemon binary).
 build() {
 	swift build -c release --package-path "$SRC_DIR"
 	BIN_DIR="$(swift build -c release --package-path "$SRC_DIR" --show-bin-path)"
 	BUILT="$BIN_DIR/EmigreDaemon"
 }
 
-# Assembles and signs Emigre.app, its extension and the embedded daemon. The
-# staging folder is under .build so that it is not indexed or registered.
+# Assembles and signs Emigre.app, its extension and the embedded daemon under
+# .build, so it is not indexed or registered before it is installed.
+# Arguments: none (needs BIN_DIR from build)
+# Sets: STAGE (the staging folder).
 stage_app() {
 	STAGE="$SRC_DIR/.build/app-stage"
 	"$SRC_DIR/Scripts/stage_app.sh" "$BIN_DIR" "$STAGE"
 }
 
 # Asks a running Emigre.app to quit (it may ask to save), then makes sure.
+# Arguments: none
+# Returns: 0 when the app is no longer running.
 quit_app() {
 	pgrep -f "$APP/Contents/MacOS/Emigre" >/dev/null 2>&1 || return 0
 	osascript -e "with timeout of 15 seconds" -e "tell application id \"$APP_ID\" to quit" \
@@ -84,8 +103,9 @@ quit_app() {
 	pkill -f "$APP/Contents/MacOS/Emigre" || true
 }
 
-# Removes the DVDaemon 1.2 install: agent, binary, app, extension. The config
-# folder is moved to the new name when there is no new one yet.
+# Removes the DVDaemon 1.2 install: agent, binary, app and extension. The
+# config folder is moved to the new name when there is no new one yet.
+# Arguments: none
 remove_dvdaemon() {
 	stop_agent "$DVD_LABEL"
 	launchctl enable "$DOMAIN/$DVD_LABEL" 2>/dev/null || true
@@ -108,6 +128,7 @@ remove_dvdaemon() {
 }
 
 # Removes /Applications/DVDaemonFinder.app (1.0) and its extension registration.
+# Arguments: none
 remove_legacy_app() {
 	pluginkit -e ignore -i "$OLD_EXT_ID" >/dev/null 2>&1 || true
 	[ ! -d "$OLD_APPEX" ] || pluginkit -r "$OLD_APPEX" || true
@@ -118,6 +139,9 @@ remove_legacy_app() {
 	fi
 }
 
+# Copies the staged app to /Applications and registers the Finder extension.
+# Running copies of the extension are killed so no old build keeps serving the menu.
+# Arguments: none (needs STAGE from stage_app)
 install_app() {
 	[ ! -d "$APPEX" ] || pluginkit -r "$APPEX" || true
 	rm -rf "$APP"
@@ -130,6 +154,9 @@ install_app() {
 	pluginkit -e use -i "$EXT_ID" || true
 }
 
+# Waits up to 5 s for pluginkit to show the Finder extension as enabled.
+# Arguments: none
+# Returns: 0 if enabled, 1 if not.
 extension_enabled() {
 	for _ in 1 2 3 4 5; do
 		pluginkit -m -i "$EXT_ID" | grep -q '^+' && return 0
@@ -138,6 +165,10 @@ extension_enabled() {
 	return 1
 }
 
+# Builds, signs and installs everything, then starts the agent. sudo is asked
+# for first so a failure leaves the running install alone. The ad-hoc signature
+# changes on every build, so privacy permissions must be re-added afterwards.
+# Arguments: none
 full_install() {
 	build
 	stage_app
@@ -190,7 +221,9 @@ Config: $CONFIG_DIR/config.json
 NEXT
 }
 
-# Mirrors Uninstall... in Emigre.app.
+# Mirrors Uninstall... in Emigre.app: stops the agent, removes the plist,
+# unregisters the extension, trashes the config and the app, deletes the binary.
+# Arguments: none
 uninstall() {
 	quit_app
 	stop_agent "$LABEL"

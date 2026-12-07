@@ -15,6 +15,8 @@ public let maxHotkeySuspendSeconds = 60
 /// What Emigre.app may ask of the daemon. Data is JSON because XPC reply blocks
 /// need Objective-C types.
 @objc public protocol DaemonControl {
+	/// Asks for the daemon status.
+	///
 	/// - Parameter reply: Receives a JSON encoded DaemonStatus.
 	func status(reply: @escaping (Data) -> Void)
 	/// Pauses hotkeys while a shortcut is recorded.
@@ -47,6 +49,7 @@ public struct DaemonStatus: Codable, Equatable {
 	public var configWarnings: [String]
 	public var hotkeysSuspended: Bool
 
+	/// Creates a status snapshot; every parameter sets the property of the same name.
 	public init(version: String, pid: Int32, startedAt: Date, accessibility: Bool, inputMonitoring: Bool,
 		tap: TapState, lastTapRecovery: Date?, lastTapRecoveryReason: String?, configCheckedAt: Date?,
 		configLoadedAt: Date?, configError: String?, configWarnings: [String], hotkeysSuspended: Bool) {

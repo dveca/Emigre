@@ -16,6 +16,8 @@ final class KeyRecorder: ObservableObject {
 	private var timeout: Task<Void, Never>?
 	private var resignObserver: NSObjectProtocol?
 
+	/// Stops recording when the app loses focus, since the local monitor would no longer see keys.
+	/// - Parameter control: The connection used to pause the daemon's hotkeys.
 	init(control: ControlClient) {
 		self.control = control
 		resignObserver = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification,
@@ -26,6 +28,10 @@ final class KeyRecorder: ObservableObject {
 		}
 	}
 
+	/// Starts recording. The daemon's hotkeys are paused first, or pressing an existing shortcut would trigger it instead of being captured. The pause expires on its own after 30 s.
+	/// - Parameters:
+	///   - id: Which control is recording, for the UI.
+	///   - onCapture: Called with the key code and modifier names when a valid shortcut is pressed.
 	func start(id: String, onCapture: @escaping (Int, [String]) -> Void) {
 		stop()
 		activeID = id
@@ -49,7 +55,9 @@ final class KeyRecorder: ObservableObject {
 		}
 	}
 
-	// Swallowing the key means Cmd+Q or Cmd+W can be recorded safely.
+	/// Handles one key press. Swallowing the key means Cmd+Q or Cmd+W can be recorded safely.
+	/// - Parameter event: The key event.
+	/// - Returns: true to swallow the event.
 	private func swallows(_ event: NSEvent) -> Bool {
 		let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
 		var names: [String] = []
@@ -76,6 +84,7 @@ final class KeyRecorder: ObservableObject {
 		return true
 	}
 
+	/// Ends recording and resumes the daemon's hotkeys. Safe to call when idle.
 	func stop() {
 		if let monitor = monitor {
 			NSEvent.removeMonitor(monitor)

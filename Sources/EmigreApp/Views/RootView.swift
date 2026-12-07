@@ -9,6 +9,7 @@ enum Pane: String, CaseIterable, Identifiable {
 
 	var id: String { rawValue }
 
+	/// The name in the sidebar and the pane header.
 	var title: String {
 		switch self {
 		case .status: return "Status"
@@ -20,6 +21,7 @@ enum Pane: String, CaseIterable, Identifiable {
 		}
 	}
 
+	/// The sidebar SF Symbol.
 	var systemImage: String {
 		switch self {
 		case .status: return "heart.text.square"
@@ -31,6 +33,7 @@ enum Pane: String, CaseIterable, Identifiable {
 		}
 	}
 
+	/// The small text under the sidebar item.
 	var caption: String {
 		switch self {
 		case .status: return "Service and permissions"
@@ -42,6 +45,7 @@ enum Pane: String, CaseIterable, Identifiable {
 		}
 	}
 
+	/// The tooltip and the pane header description.
 	var help: String {
 		switch self {
 		case .status: return "Turn Emigre on or off, restart or uninstall it, and check its permissions."
@@ -53,13 +57,13 @@ enum Pane: String, CaseIterable, Identifiable {
 		}
 	}
 
-	// Cmd+1 to Cmd+6, in sidebar order.
+	/// The Cmd+number shortcut that opens the pane.
 	var shortcut: KeyboardShortcut {
 		let index = Pane.allCases.firstIndex(of: self)! + 1
 		return KeyboardShortcut(KeyEquivalent(Character(String(index))), modifiers: .command)
 	}
 
-	// The config key behind the pane's own on/off switch, if it has one.
+	/// Where the pane's own on/off switch lives in config.json, or nil if it has none.
 	var switchPath: JSONPath? {
 		switch self {
 		case .zoom: return ["zoom", "enabled"]
@@ -69,6 +73,7 @@ enum Pane: String, CaseIterable, Identifiable {
 		}
 	}
 
+	/// The label of the pane's switch.
 	var switchTitle: String {
 		switch self {
 		case .zoom: return "Control + Scroll Zoom"
@@ -78,6 +83,7 @@ enum Pane: String, CaseIterable, Identifiable {
 		}
 	}
 
+	/// The tooltip of the pane's switch.
 	var switchHelp: String {
 		switch self {
 		case .zoom: return "When on, holding Control while scrolling sends Cmd+Plus or Cmd+Minus to the front app, so it zooms. When off, Control + scroll reaches apps unchanged. Written as zoom.enabled."
@@ -87,6 +93,7 @@ enum Pane: String, CaseIterable, Identifiable {
 		}
 	}
 
+	/// The caption of the pane's switch.
 	var switchCaption: String {
 		switch self {
 		case .zoom: return "Zoom the front app with Control + scroll"
@@ -102,15 +109,18 @@ struct RootView: View {
 	@EnvironmentObject private var config: ConfigDocument
 	@Environment(\.openWindow) private var openWindow
 
+	/// The selected pane (Status if none).
 	private var pane: Pane {
 		model.pane ?? .status
 	}
 
+	/// Whether the selected pane's own switch is on; the pane is dimmed otherwise.
 	private var paneOn: Bool {
 		guard let path = pane.switchPath else { return true }
 		return config.bool(path, true)
 	}
 
+	/// The sidebar, status header, banners, pane and save bar, with the theme applied.
 	var body: some View {
 		let theme = config.theme
 		HStack(spacing: 0) {
@@ -147,6 +157,7 @@ struct RootView: View {
 		}
 	}
 
+	/// The selected pane's view.
 	@ViewBuilder
 	private var detail: some View {
 		switch pane {
@@ -165,6 +176,7 @@ private struct Sidebar: View {
 	@EnvironmentObject private var model: AppModel
 	@Environment(\.theme) private var theme
 
+	/// The pane list.
 	var body: some View {
 		VStack(alignment: .leading, spacing: 4) {
 			ForEach(Pane.allCases) { item in
@@ -195,6 +207,7 @@ private struct PaneHeader: View {
 	@EnvironmentObject private var config: ConfigDocument
 	@Environment(\.theme) private var theme
 
+	/// The pane title, description and its own switch, if it has one.
 	var body: some View {
 		HStack(alignment: .center, spacing: 16) {
 			Image(systemName: pane.systemImage)
@@ -219,9 +232,6 @@ private struct PaneHeader: View {
 	}
 }
 
-// Window chrome that SwiftUI does not reach: the titlebar takes the theme's
-// canvas color, content never slides under it, and the window (and its sheets
-// and alerts) uses the theme's light or dark appearance.
 /// Applies theme.scheme to the AppKit side. SwiftUI's preferredColorScheme and
 /// NSAppearance are separate: the first drives SwiftUI-drawn control labels,
 /// the second drives the window frame, sheets and alerts. Both must follow the
@@ -229,10 +239,18 @@ private struct PaneHeader: View {
 private struct WindowStyler: NSViewRepresentable {
 	let theme: Theme
 
+	/// Creates the helper view.
+	///
+	/// - Parameter context: The representable context.
+	/// - Returns: An invisible view that reaches the window.
 	func makeNSView(context: Context) -> StylerView {
 		StylerView()
 	}
 
+	/// Pushes the theme to the window whenever it changes.
+	/// - Parameters:
+	///   - view: The helper view.
+	///   - context: The representable context.
 	func updateNSView(_ view: StylerView, context: Context) {
 		view.color = theme.windowNSColor
 		view.appearanceName = theme.scheme.map { $0 == .dark ? .darkAqua : .aqua }
@@ -244,6 +262,7 @@ private final class StylerView: NSView {
 	var color: NSColor = .windowBackgroundColor
 	var appearanceName: NSAppearance.Name?
 
+	/// Applies the styling as soon as the window exists.
 	override func viewDidMoveToWindow() {
 		super.viewDidMoveToWindow()
 		apply()
@@ -270,6 +289,7 @@ struct StatusHeader: View {
 	@EnvironmentObject private var health: HealthMonitor
 	@Environment(\.theme) private var theme
 
+	/// The header status: running, off or not installed.
 	private var badge: Badge {
 		switch daemon.state {
 		case .running: return health.status?.tap == .running || health.status == nil ? .ok : .warning
@@ -280,6 +300,7 @@ struct StatusHeader: View {
 		}
 	}
 
+	/// The master switch, Restart and Refresh.
 	var body: some View {
 		HStack(alignment: .center, spacing: 16) {
 			BadgeView(badge: badge)
@@ -320,6 +341,7 @@ struct ConfigBanners: View {
 	@EnvironmentObject private var model: AppModel
 	@EnvironmentObject private var config: ConfigDocument
 
+	/// Banners for a broken file, an external change or a save error.
 	var body: some View {
 		VStack(spacing: 8) {
 			if let error = config.loadError {
@@ -367,6 +389,7 @@ struct SaveBar: View {
 	@EnvironmentObject private var config: ConfigDocument
 	@Environment(\.theme) private var theme
 
+	/// The save bar text and badge for the current apply state.
 	private var status: (badge: Badge, text: String) {
 		if let error = config.saveError {
 			return (.bad, error)
@@ -390,6 +413,7 @@ struct SaveBar: View {
 		}
 	}
 
+	/// The Save and Revert buttons with the apply status.
 	var body: some View {
 		HStack(spacing: 12) {
 			BadgeView(badge: status.badge)

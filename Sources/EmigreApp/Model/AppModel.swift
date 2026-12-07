@@ -17,12 +17,15 @@ final class AppModel: ObservableObject {
 	var reopenWindow: (() -> Void)?
 	private var refreshTask: Task<Void, Never>?
 
+	/// Loads config.json and wires the daemon controller to refresh the health checks.
 	init() {
 		recorder = KeyRecorder(control: control)
 		daemon.onChange = { [weak self] in self?.refreshHealth() }
 		config.load()
 	}
 
+	/// Refreshes the daemon state, the health checks and the disk check together.
+	/// A newer call cancels an older one still in flight.
 	func refreshAll() {
 		refreshTask?.cancel()
 		refreshTask = Task {
@@ -32,12 +35,15 @@ final class AppModel: ObservableObject {
 		}
 	}
 
+	/// Refreshes only the health checks, after a daemon action.
 	private func refreshHealth() {
 		Task {
 			await health.refresh(daemonOn: daemon.state.isOn, control: control)
 		}
 	}
 
+	/// The master switch.
+	/// - Parameter on: true to turn Emigre on, false to turn it off.
 	func setEnabled(_ on: Bool) {
 		Task {
 			if on {
@@ -48,13 +54,16 @@ final class AppModel: ObservableObject {
 		}
 	}
 
+	/// Restarts the daemon, for example after granting Input Monitoring.
 	func restart() {
 		Task {
 			await daemon.restart()
 		}
 	}
 
-	// Saves, then watches EmigreDaemon pick the file up (it checks once a second).
+	/// Saves, then watches the daemon pick the file up (it checks once a second).
+	/// - Parameter force: true to overwrite a file another program changed.
+	/// - Returns: true if the file was written.
 	@discardableResult
 	func save(force: Bool = false) -> Bool {
 		guard let savedAt = config.save(force: force) else { return false }
@@ -64,6 +73,9 @@ final class AppModel: ObservableObject {
 		return true
 	}
 
+	/// Polls the daemon for up to 4 s until it reports a config check after the save,
+	/// so the save bar can say applied, rejected or no answer.
+	/// - Parameter savedAt: When the file was written.
 	private func confirmApplied(since savedAt: Date) async {
 		guard daemon.state.isOn else {
 			config.applyState = .daemonOff
@@ -85,7 +97,7 @@ final class AppModel: ObservableObject {
 		config.applyState = .noAnswer
 	}
 
-	// File > Reload from Disk. Asks before throwing away unsaved edits.
+	/// File > Reload from Disk. Asks before throwing away unsaved edits.
 	func reloadFromDisk() {
 		if config.isDirty {
 			let alert = NSAlert()
@@ -98,6 +110,8 @@ final class AppModel: ObservableObject {
 		config.load()
 	}
 
+	/// Asks, then runs the uninstall and quits. Nothing is removed before the user
+	/// confirms, and the report lists every step with its result.
 	func confirmUninstall() {
 		let alert = NSAlert()
 		alert.alertStyle = .critical

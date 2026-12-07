@@ -3,7 +3,9 @@
 import AppKit
 import EmigreShared
 
-// One connection per request. launchd starts EmigreDaemon if it is not running.
+/// Sends a request to the daemon over its Mach service, with one connection per request. launchd starts the
+/// daemon if it is not running. The extension never waits for the result.
+/// - Parameter request: The action and folder to perform.
 func send(_ request: FinderRequest) {
 	guard let data = try? JSONEncoder().encode(request) else { return }
 	let connection = NSXPCConnection(machServiceName: finderServiceName, options: [])

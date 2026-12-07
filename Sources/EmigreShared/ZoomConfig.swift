@@ -26,6 +26,7 @@ public struct ZoomConfig {
 	public static let directionModes = ["physical", "system"]
 	public static let defaultExcludedBundleIDs = ["com.cockos.reaper"]
 
+	/// Creates a configuration with the default zoom settings.
 	public init() {}
 
 	// Ordered, as written to a new config file.
@@ -35,6 +36,7 @@ public struct ZoomConfig {
 		("excludedBundleIDs", defaultExcludedBundleIDs)
 	]
 
+	/// One line with every setting, for the daemon log.
 	public var summary: String {
 		let excluded = excludedBundleIDs.sorted().joined(separator: ", ")
 		return "enabled=\(enabled) pointsPerStep=\(pointsPerStep) debounceMs=\(debounceMs)"
@@ -55,6 +57,13 @@ public struct ZoomConfig {
 		var excludedBundleIDs: [String]?
 	}
 
+	/// Validates the zoom section. Every key is optional; a value outside its range
+	/// rejects the whole file rather than being clamped.
+	/// - Parameters:
+	///   - object: The section's JSON object.
+	///   - warnings: Receives non-fatal messages.
+	/// - Returns: The configuration.
+	/// - Throws: ConfigError for a wrong type or an out-of-range value.
 	public static func parse(_ object: [String: Any], _ warnings: inout [String]) throws -> ZoomConfig {
 		warnUnknownKeys(object, known: Set(fileDefaults.map { $0.0 }), in: "zoom.", &warnings)
 		for key in ["debounceMs", "idleResetMs", "stepsPerNotch"] {

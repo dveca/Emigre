@@ -13,6 +13,8 @@ struct EmigreApp: App {
 	@NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 	@StateObject private var model = AppModel()
 
+	/// The single window and its menu commands. New Window is removed because the
+	/// app has one window only, and Save and Reload are added to the File menu.
 	var body: some Scene {
 		Window("Emigre", id: "main") {
 			RootView()
@@ -42,6 +44,7 @@ private struct FileCommands: View {
 	let model: AppModel
 	@ObservedObject var config: ConfigDocument
 
+	/// The File menu items, disabled while there is nothing to save.
 	var body: some View {
 		DVMenuCommand("Save", shortcut: KeyboardShortcut("s", modifiers: .command),
 			help: "Writes config.json. Only the settings you changed are touched; unknown keys and the layout of the file are kept.") {
@@ -59,12 +62,18 @@ private struct FileCommands: View {
 final class AppDelegate: NSObject, NSApplicationDelegate {
 	weak var model: AppModel?
 
+	/// Closing the window quits the app, so nothing stays in the Dock or menu bar
+	/// while the daemon keeps working.
+	/// - Parameter sender: The application.
+	/// - Returns: Always true.
 	func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
 		true
 	}
 
-	// Closing the window or quitting with unsaved edits asks first. Cancel
-	// reopens the window with the edits intact (they live in AppModel).
+	/// Closing the window or quitting with unsaved edits asks first. Cancel reopens
+	/// the window with the edits intact, because they live in AppModel and not in the view.
+	/// - Parameter sender: The application.
+	/// - Returns: Whether to quit now or cancel.
 	func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
 		guard let model = model, model.config.isDirty else { return .terminateNow }
 		let alert = NSAlert()
@@ -88,6 +97,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 		}
 	}
 
+	/// Stops a running shortcut recording and closes the XPC connection, which
+	/// makes the daemon resume any paused hotkeys at once.
+	/// - Parameter notification: The termination notification.
 	func applicationWillTerminate(_ notification: Notification) {
 		model?.recorder.stop()
 		model?.control.invalidate()

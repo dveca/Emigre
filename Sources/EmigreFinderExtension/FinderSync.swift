@@ -17,18 +17,21 @@ final class DVFinderSync: FIFinderSync {
 	// what survives the copy (representedObject does not).
 	var commands: [MenuCommand] = []
 
+	/// Starts watching the folders that show the menu.
 	override init() {
 		super.init()
 		observeVolumes()
 	}
 
-	// The menu only appears inside observed folders, so observe every volume.
+	/// Makes the menu available everywhere: the extension is only asked for a menu
+	/// in folders it observes, so the root and every mounted volume are listed.
 	private func updateObservedFolders() {
 		let volumes = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil,
 			options: [.skipHiddenVolumes]) ?? []
 		FIFinderSyncController.default().directoryURLs = Set(volumes + [URL(fileURLWithPath: "/")])
 	}
 
+	/// Re-reads the observed folders when a volume is mounted or unmounted.
 	private func observeVolumes() {
 		updateObservedFolders()
 		let center = NSWorkspace.shared.notificationCenter
@@ -39,6 +42,9 @@ final class DVFinderSync: FIFinderSync {
 		}
 	}
 
+	/// Builds the context menu for the folder under the cursor.
+	/// - Parameter kind: Which Finder menu is being shown.
+	/// - Returns: The menu, or an empty one when the menu does not apply.
 	override func menu(for kind: FIMenuKind) -> NSMenu {
 		guard kind == .contextualMenuForContainer,
 			let folder = FIFinderSyncController.default().targetedURL(), folder.isFileURL else {
@@ -51,6 +57,8 @@ final class DVFinderSync: FIFinderSync {
 		return buildMenu(for: folder)
 	}
 
+	/// Menu action: forwards the chosen command to the daemon.
+	/// - Parameter sender: The chosen menu item; its tag selects the command (see `commands`).
 	@objc func performCommand(_ sender: NSMenuItem) {
 		let index = sender.tag - 1
 		guard commands.indices.contains(index),

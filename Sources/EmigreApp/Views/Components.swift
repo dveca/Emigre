@@ -19,10 +19,14 @@ struct Hint: View {
 	let text: String
 	@Environment(\.theme) private var theme
 
+	/// Creates a hint.
+	///
+	/// - Parameter text: The hint text.
 	init(_ text: String) {
 		self.text = text
 	}
 
+	/// A caption-sized hint in the secondary text color.
 	var body: some View {
 		Text(text)
 			.font(.caption)
@@ -39,6 +43,7 @@ struct DVRowLayout<Control: View>: View {
 	@ViewBuilder let control: () -> Control
 	@Environment(\.theme) private var theme
 
+	/// Lays out the title and caption at the left and the control at the right, dimmed when the pane is off.
 	var body: some View {
 		HStack(alignment: .center, spacing: 12) {
 			VStack(alignment: .leading, spacing: 2) {
@@ -59,6 +64,13 @@ struct DVToggle: View {
 	let caption: String
 	@Environment(\.theme) private var theme
 
+	/// Creates a switch row.
+	///
+	/// - Parameters:
+	///   - title: The label at the left.
+	///   - isOn: The setting to switch.
+	///   - help: The tooltip text.
+	///   - caption: The small text under the label.
 	init(_ title: String, isOn: Binding<Bool>, help: String, caption: String) {
 		self.title = title
 		self._isOn = isOn
@@ -66,6 +78,7 @@ struct DVToggle: View {
 		self.caption = caption
 	}
 
+	/// A switch row.
 	var body: some View {
 		DVRowLayout(title: title, caption: caption, help: help) {
 			Toggle(title, isOn: $isOn)
@@ -89,6 +102,16 @@ struct DVIntStepper: View {
 	let caption: String
 	@Environment(\.theme) private var theme
 
+	/// Creates an integer stepper row.
+	///
+	/// - Parameters:
+	///   - title: The label at the left.
+	///   - value: The number to edit.
+	///   - range: The allowed values.
+	///   - step: How much one click changes the value.
+	///   - unit: A unit shown after the number, such as "pt".
+	///   - help: The tooltip text.
+	///   - caption: The small text under the label.
 	init(_ title: String, value: Binding<Int>, in range: ClosedRange<Int>, step: Int = 1, unit: String = "",
 		help: String, caption: String) {
 		self.title = title
@@ -100,6 +123,7 @@ struct DVIntStepper: View {
 		self.caption = caption
 	}
 
+	/// A stepper row with an editable number.
 	var body: some View {
 		DVRowLayout(title: title, caption: caption, help: help) {
 			HStack(spacing: 4) {
@@ -128,6 +152,16 @@ struct DVDoubleStepper: View {
 	let caption: String
 	@Environment(\.theme) private var theme
 
+	/// Creates a decimal stepper row.
+	///
+	/// - Parameters:
+	///   - title: The label at the left.
+	///   - value: The number to edit.
+	///   - range: The allowed values.
+	///   - step: How much one click changes the value.
+	///   - unit: A unit shown after the number, such as "pt".
+	///   - help: The tooltip text.
+	///   - caption: The small text under the label.
 	init(_ title: String, value: Binding<Double>, in range: ClosedRange<Double>, step: Double = 1, unit: String = "",
 		help: String, caption: String) {
 		self.title = title
@@ -139,6 +173,7 @@ struct DVDoubleStepper: View {
 		self.caption = caption
 	}
 
+	/// A stepper row with an editable decimal number.
 	var body: some View {
 		DVRowLayout(title: title, caption: caption, help: help) {
 			HStack(spacing: 4) {
@@ -174,6 +209,16 @@ struct DVTextField: View {
 	let caption: String
 	@Environment(\.theme) private var theme
 
+	/// Creates a text field row.
+	///
+	/// - Parameters:
+	///   - title: The label at the left.
+	///   - text: The text to edit.
+	///   - prompt: Placeholder text shown while the field is empty.
+	///   - layout: Where the field sits relative to its label.
+	///   - monospaced: true to use a fixed-width font.
+	///   - help: The tooltip text.
+	///   - caption: The small text under the label.
 	init(_ title: String, text: Binding<String>, prompt: String = "", layout: Layout = .inline,
 		monospaced: Bool = false, help: String, caption: String) {
 		self.title = title
@@ -185,6 +230,7 @@ struct DVTextField: View {
 		self.caption = caption
 	}
 
+	/// The text field itself, styled for the theme.
 	private var field: some View {
 		TextField(title, text: $text, prompt: Text(prompt))
 			.labelsHidden()
@@ -194,6 +240,7 @@ struct DVTextField: View {
 			.help(help)
 	}
 
+	/// A text field row, inline or stacked.
 	var body: some View {
 		switch layout {
 		case .inline:
@@ -221,6 +268,13 @@ struct DVColorField: View {
 	@Environment(\.theme) private var theme
 	@StateObject private var draft = DVColorDraft()
 
+	/// Creates a color row.
+	///
+	/// - Parameters:
+	///   - title: The label at the left.
+	///   - hex: The color as #RRGGBB.
+	///   - help: The tooltip text.
+	///   - caption: The small text under the label.
 	init(_ title: String, hex: Binding<String>, help: String, caption: String) {
 		self.title = title
 		self._hex = hex
@@ -228,12 +282,14 @@ struct DVColorField: View {
 		self.caption = caption
 	}
 
+	/// A binding between the hex text and the SwiftUI color well; edits are normalized to #RRGGBB.
 	private var color: Binding<Color> {
 		Binding(
 			get: { Theme.color(hex).map { Color(nsColor: $0) } ?? .clear },
 			set: { if let text = $0.hexString { hex = text } })
 	}
 
+	/// A color well next to an editable hex field.
 	var body: some View {
 		DVRowLayout(title: title, caption: caption, help: help) {
 			HStack(spacing: 8) {
@@ -283,6 +339,15 @@ struct DVPicker<Value: Hashable>: View {
 	@Environment(\.theme) private var theme
 	@Environment(\.colorScheme) private var colorScheme
 
+	/// Creates a picker row.
+	///
+	/// - Parameters:
+	///   - title: The label at the left.
+	///   - selection: The chosen value.
+	///   - options: The choices, in menu order.
+	///   - segmented: true for a segmented control instead of a menu.
+	///   - help: The tooltip text.
+	///   - caption: The small text under the label.
 	init(_ title: String, selection: Binding<Value>, options: [DVPickerOption<Value>], segmented: Bool = false,
 		help: String, caption: String) {
 		self.title = title
@@ -293,6 +358,7 @@ struct DVPicker<Value: Hashable>: View {
 		self.caption = caption
 	}
 
+	/// The menu or segmented control. Its color scheme is set explicitly because a menu button draws its label from the SwiftUI scheme, not the window appearance.
 	@ViewBuilder
 	private var picker: some View {
 		let base = Picker(title, selection: $selection) {
@@ -313,6 +379,7 @@ struct DVPicker<Value: Hashable>: View {
 		}
 	}
 
+	/// A picker row.
 	var body: some View {
 		DVRowLayout(title: title, caption: caption, help: help) {
 			picker
@@ -329,6 +396,9 @@ private struct DVButtonStyle: ButtonStyle {
 	let kind: Kind
 	let theme: Theme
 
+	/// Draws a button in the theme's colors.
+	/// - Parameter configuration: The button's label and pressed state.
+	/// - Returns: The styled button.
 	func makeBody(configuration: Configuration) -> some View {
 		DVButtonBody(configuration: configuration, kind: kind, theme: theme)
 	}
@@ -340,6 +410,7 @@ private struct DVButtonBody: View {
 	let theme: Theme
 	@Environment(\.isEnabled) private var isEnabled
 
+	/// The text color for this kind of button.
 	private var foreground: Color {
 		switch kind {
 		case .prominent: return .white
@@ -349,6 +420,7 @@ private struct DVButtonBody: View {
 		}
 	}
 
+	/// The background color for this kind of button and its pressed or hover state.
 	private var fill: Color {
 		switch kind {
 		case .prominent: return theme.accent
@@ -357,6 +429,7 @@ private struct DVButtonBody: View {
 		}
 	}
 
+	/// The rounded, themed button shape.
 	var body: some View {
 		configuration.label
 			.font(.callout)
@@ -394,6 +467,19 @@ struct DVButton: View {
 	let action: () -> Void
 	@Environment(\.theme) private var theme
 
+	/// Creates a themed button with a caption.
+	///
+	/// - Parameters:
+	///   - title: The label at the left.
+	///   - systemImage: The SF Symbol name.
+	///   - role: The button role, such as destructive.
+	///   - prominent: true for the accent-filled style.
+	///   - iconOnly: true to show only the icon.
+	///   - placement: Where the caption goes.
+	///   - shortcut: A keyboard shortcut for the control, if any.
+	///   - help: The tooltip text.
+	///   - caption: The small text under the label.
+	///   - action: Called when the control is used.
 	init(_ title: String, systemImage: String? = nil, role: ButtonRole? = nil, prominent: Bool = false,
 		iconOnly: Bool = false, placement: CaptionPlacement = .below, shortcut: KeyboardShortcut? = nil,
 		help: String, caption: String, action: @escaping () -> Void) {
@@ -409,6 +495,7 @@ struct DVButton: View {
 		self.action = action
 	}
 
+	/// The icon and title as the button shows them.
 	@ViewBuilder
 	private var label: some View {
 		if let systemImage = systemImage {
@@ -422,12 +509,14 @@ struct DVButton: View {
 		}
 	}
 
+	/// Maps the role and prominence to a button style.
 	private var kind: DVButtonStyle.Kind {
 		if iconOnly { return .icon }
 		if prominent { return .prominent }
 		return role == .destructive ? .destructive : .normal
 	}
 
+	/// The button with its caption below or beside it.
 	var body: some View {
 		let button = Button(role: role, action: action) { label }
 			.buttonStyle(DVButtonStyle(kind: kind, theme: theme))
@@ -459,6 +548,13 @@ struct DVMenuCommand: View {
 	let help: String
 	let action: () -> Void
 
+	/// Creates a menu command.
+	///
+	/// - Parameters:
+	///   - title: The label at the left.
+	///   - shortcut: A keyboard shortcut for the control, if any.
+	///   - help: The tooltip text.
+	///   - action: Called when the control is used.
 	init(_ title: String, shortcut: KeyboardShortcut? = nil, help: String, action: @escaping () -> Void) {
 		self.title = title
 		self.shortcut = shortcut
@@ -466,6 +562,7 @@ struct DVMenuCommand: View {
 		self.action = action
 	}
 
+	/// A menu bar command with a tooltip.
 	var body: some View {
 		Button(title, action: action)
 			.keyboardShortcut(shortcut)
@@ -484,6 +581,16 @@ struct DVSidebarButton: View {
 	let action: () -> Void
 	@Environment(\.theme) private var theme
 
+	/// Creates a sidebar row.
+	///
+	/// - Parameters:
+	///   - title: The label at the left.
+	///   - systemImage: The SF Symbol name.
+	///   - selected: true if this is the current pane.
+	///   - shortcut: A keyboard shortcut for the control, if any.
+	///   - help: The tooltip text.
+	///   - caption: The small text under the label.
+	///   - action: Called when the control is used.
 	init(_ title: String, systemImage: String, selected: Bool, shortcut: KeyboardShortcut? = nil,
 		help: String, caption: String, action: @escaping () -> Void) {
 		self.title = title
@@ -495,6 +602,7 @@ struct DVSidebarButton: View {
 		self.action = action
 	}
 
+	/// A sidebar row, highlighted when selected.
 	var body: some View {
 		Button(action: action) {
 			HStack(spacing: 10) {
@@ -528,6 +636,7 @@ struct DVSidebarButton: View {
 struct DVDivider: View {
 	@Environment(\.theme) private var theme
 
+	/// A thin separator line in the card border color.
 	var body: some View {
 		Rectangle().fill(theme.cardBorder).frame(height: 1)
 	}
@@ -540,12 +649,19 @@ struct DVSection<Content: View>: View {
 	@ViewBuilder let content: () -> Content
 	@Environment(\.theme) private var theme
 
+	/// Creates a card section.
+	///
+	/// - Parameters:
+	///   - title: The label at the left.
+	///   - footer: Small text under the section.
+	///   - content: The section's rows.
 	init(_ title: String? = nil, footer: String? = nil, @ViewBuilder content: @escaping () -> Content) {
 		self.title = title
 		self.footer = footer
 		self.content = content
 	}
 
+	/// A titled card holding rows, with an optional footer.
 	var body: some View {
 		VStack(alignment: .leading, spacing: 6) {
 			if let title = title {
@@ -575,11 +691,17 @@ struct DVInfoRow: View {
 	let value: String
 	@Environment(\.theme) private var theme
 
+	/// Creates a label and value row.
+	///
+	/// - Parameters:
+	///   - label: The name at the left.
+	///   - value: The value at the right.
 	init(_ label: String, _ value: String) {
 		self.label = label
 		self.value = value
 	}
 
+	/// A read-only label and value row.
 	var body: some View {
 		HStack(alignment: .firstTextBaseline, spacing: 12) {
 			Text(label).foregroundStyle(theme.primaryText)
@@ -597,7 +719,7 @@ private struct PaneEnabledKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-	// False while a pane's own switch is off: its settings are shown dimmed.
+	/// False while a pane's own switch is off: its settings are shown dimmed.
 	var paneEnabled: Bool {
 		get { self[PaneEnabledKey.self] }
 		set { self[PaneEnabledKey.self] = newValue }
@@ -609,6 +731,7 @@ struct PaneScroll<Content: View>: View {
 	@ViewBuilder let content: () -> Content
 	@Environment(\.paneEnabled) private var enabled
 
+	/// A scrolling column of readable width that holds a pane's sections.
 	var body: some View {
 		ScrollView {
 			VStack(alignment: .leading, spacing: 20) {
@@ -628,6 +751,7 @@ struct PaneScroll<Content: View>: View {
 enum Badge {
 	case ok, warning, bad, unknown
 
+	/// The SF Symbol for this status.
 	var symbol: String {
 		switch self {
 		case .ok: return "checkmark.circle.fill"
@@ -637,6 +761,10 @@ enum Badge {
 		}
 	}
 
+	/// Gets the color for this status.
+	///
+	/// - Parameter theme: The theme to take colors from.
+	/// - Returns: The status color.
 	func color(_ theme: Theme) -> Color {
 		switch self {
 		case .ok: return theme.success
@@ -646,6 +774,7 @@ enum Badge {
 		}
 	}
 
+	/// The word shown next to the symbol, so color is never the only signal.
 	var word: String {
 		switch self {
 		case .ok: return "OK"
@@ -660,6 +789,7 @@ struct BadgeView: View {
 	let badge: Badge
 	@Environment(\.theme) private var theme
 
+	/// The status symbol.
 	var body: some View {
 		Image(systemName: badge.symbol)
 			.foregroundStyle(badge.color(theme))
@@ -674,6 +804,7 @@ struct BadgeWord: View {
 	let badge: Badge
 	@Environment(\.theme) private var theme
 
+	/// The status symbol with its word.
 	var body: some View {
 		Text(badge.word)
 			.font(.caption2.weight(.bold))
@@ -692,6 +823,7 @@ struct Banner<Actions: View>: View {
 	@ViewBuilder let actions: () -> Actions
 	@Environment(\.theme) private var theme
 
+	/// A boxed message with a status symbol, a title, details and optional actions.
 	var body: some View {
 		HStack(alignment: .top, spacing: 10) {
 			BadgeView(badge: badge)
@@ -717,6 +849,12 @@ struct Banner<Actions: View>: View {
 }
 
 extension Banner where Actions == EmptyView {
+	/// Creates a banner with no action buttons.
+	///
+	/// - Parameters:
+	///   - badge: The status symbol.
+	///   - title: The headline.
+	///   - detail: The explanation.
 	init(badge: Badge, title: String, detail: String) {
 		self.init(badge: badge, title: title, detail: detail) { EmptyView() }
 	}

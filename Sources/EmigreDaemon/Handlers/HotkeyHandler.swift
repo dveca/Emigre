@@ -13,6 +13,8 @@ final class HotkeyHandler: EventHandler {
 	// Set while Emigre.app records a shortcut, so the keys reach the app.
 	private var suspendedUntil: DispatchTime?
 
+	/// Creates the handler.
+	///
 	/// - Parameter finder: The Finder actions that hotkeys can trigger.
 	init(finder: FinderActions) {
 		self.finder = finder

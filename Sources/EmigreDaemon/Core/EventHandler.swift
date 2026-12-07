@@ -26,5 +26,6 @@ protocol EventHandler: AnyObject {
 }
 
 extension EventHandler {
+	/// Default: a handler with no transient state has nothing to discard.
 	func reset() {}
 }

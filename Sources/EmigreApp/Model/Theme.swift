@@ -4,8 +4,6 @@ import AppKit
 import EmigreShared
 import SwiftUI
 
-// The colors every DV view draws with, resolved from the "theme" section of
-// the document being edited, so a change shows before it is saved.
 /// Every color the views draw with, plus the light or dark scheme the system
 /// controls must use to stay readable on the theme's canvas.
 struct Theme: Equatable {
@@ -25,6 +23,8 @@ struct Theme: Equatable {
 	// For the window and titlebar, which are AppKit.
 	var windowNSColor: NSColor
 
+	/// Converts hex text to a color.
+	///
 	/// - Parameter hex: "#RRGGBB" or "#RRGGBBAA".
 	/// - Returns: The color, or `nil` if the text is not valid hex.
 	static func color(_ hex: String) -> NSColor? {
@@ -44,6 +44,10 @@ struct Theme: Equatable {
 	/// canvas needs the light scheme or menus draw white text on white.
 	/// - Parameter config: The theme section of the document being edited.
 	init(_ config: ThemeConfig) {
+		/// Looks up one color for the theme.
+		///
+		/// - Parameter key: A color token.
+		/// - Returns: The theme's color, or the system color when the theme gives none.
 		func resolve(_ key: String) -> NSColor {
 			config.value(key).flatMap(Theme.color) ?? Theme.systemColors[key]!
 		}
@@ -68,14 +72,21 @@ struct Theme: Equatable {
 		}
 	}
 
-	// An opaque window color: a translucent canvas would show the desktop.
+	/// A translucent canvas would show the desktop through the window.
+	/// - Parameter color: The window color.
+	/// - Returns: The same color with alpha 1.
 	private static func opaque(_ color: NSColor) -> NSColor {
 		color.alphaComponent < 1 ? color.withAlphaComponent(1) : color
 	}
 
 	static let standard = Theme(ThemeConfig())
 
-	// A color that switches with the light or dark appearance it is drawn in.
+	/// Makes a color that follows light and dark.
+	///
+	/// - Parameters:
+	///   - light: Hex used in the light appearance.
+	///   - dark: Hex used in the dark appearance.
+	/// - Returns: A color that switches with the appearance it is drawn in.
 	static func dynamic(light: String, dark: String) -> NSColor {
 		let lightColor = color(light)!
 		let darkColor = color(dark)!
@@ -99,9 +110,10 @@ struct Theme: Equatable {
 		"warningColor": .systemOrange
 	]
 
-	// A system color as #RRGGBB in the current macOS appearance. The app's own
-	// appearance may still be the previous theme's while this runs, so the
-	// setting is read directly.
+	/// Used by the color fields for the System preset. It reads the macOS setting
+	/// directly because the app's own appearance may still be the previous theme's.
+	/// - Parameter key: A color token.
+	/// - Returns: The system color as #RRGGBB in the current appearance.
 	static func systemHex(_ key: String) -> String {
 		let dark = UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark"
 		var hex = "#000000"
@@ -119,7 +131,7 @@ private struct ThemeKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-	// A manual key: @Entry is a macro the Command Line Tools cannot expand.
+	/// The current theme. A manual key, because @Entry is a macro the Command Line Tools cannot expand.
 	var theme: Theme {
 		get { self[ThemeKey.self] }
 		set { self[ThemeKey.self] = newValue }
@@ -127,7 +139,7 @@ extension EnvironmentValues {
 }
 
 extension Color {
-	// "#RRGGBB" for the hex field next to a color well; nil if it cannot be expressed.
+	/// "#RRGGBB" for the hex field next to a color well; nil if it cannot be expressed.
 	var hexString: String? {
 		guard let rgb = NSColor(self).usingColorSpace(.sRGB) else { return nil }
 		let channels = [rgb.redComponent, rgb.greenComponent, rgb.blueComponent].map {

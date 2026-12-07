@@ -10,6 +10,8 @@ final class WakeMonitor {
 	private let check: (String) -> Void
 	private var observers: [NSObjectProtocol] = []
 
+	/// Creates the monitor.
+	///
 	/// - Parameter check: Called with the reason after each wake; verifies the tap.
 	init(check: @escaping (String) -> Void) {
 		self.check = check

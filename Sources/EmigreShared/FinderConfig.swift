@@ -9,11 +9,12 @@ public enum NewFileType: String, CaseIterable, Codable {
 	// offered only when the file lists it; docx only while Word is installed.
 	public static let defaultTypes: [NewFileType] = [.txt, .md, .rtf, .sh, .lua, .swift, .docx]
 
-	// False for a type whose menu item would be pointless on this Mac.
+	/// False for a type whose menu item would be pointless on this Mac (docx without Word).
 	public var isAvailable: Bool {
 		self != .docx || isMicrosoftWordInstalled()
 	}
 
+	/// The menu text for this file type.
 	public var title: String {
 		switch self {
 		case .txt: return "Plain Text (.txt)"
@@ -30,6 +31,9 @@ public enum NewFileType: String, CaseIterable, Codable {
 
 public let microsoftWordBundleID = "com.microsoft.Word"
 
+/// Tells whether Word is installed.
+///
+/// - Returns: true if Word is in /Applications or registered with Launch Services.
 public func isMicrosoftWordInstalled() -> Bool {
 	FileManager.default.fileExists(atPath: "/Applications/Microsoft Word.app")
 		|| NSWorkspace.shared.urlForApplication(withBundleIdentifier: microsoftWordBundleID) != nil
@@ -39,6 +43,10 @@ public func isMicrosoftWordInstalled() -> Bool {
 public enum OpenApp: String, CaseIterable, Codable {
 	case terminal, vscode, xcode
 
+	/// Gives the bundle ID of the app for this entry.
+	///
+	/// - Parameter terminal: The bundle ID the user chose for their terminal.
+	/// - Returns: The bundle ID of the app that opens a folder for this entry.
 	public func bundleID(terminal: String) -> String {
 		switch self {
 		case .terminal: return terminal
@@ -53,12 +61,19 @@ public struct CustomApp: Codable, Equatable {
 	public var label: String
 	public var app: String
 
+	/// Creates a custom Open Here entry.
+	///
+	/// - Parameters:
+	///   - label: The menu text.
+	///   - app: A name, bundle identifier or .app path.
 	public init(label: String, app: String) {
 		self.label = label
 		self.app = app
 	}
 
-	// Nil if the app is not installed.
+	/// Finds the app. A path is checked directly; a bare name is looked up in the
+	/// standard Applications folders, then as a bundle identifier.
+	/// - Returns: The app's location, or nil if it is not installed.
 	public func applicationURL() -> URL? {
 		let path = (app as NSString).expandingTildeInPath
 		if app.hasPrefix("/") || app.hasPrefix("~/") {
@@ -83,6 +98,7 @@ public enum OpenEntry: Equatable {
 	case builtin(OpenApp)
 	case custom(CustomApp)
 
+	/// A short description for the log, marking custom apps that are missing.
 	var summary: String {
 		switch self {
 		case .builtin(let app): return app.rawValue
@@ -116,6 +132,7 @@ public struct FinderConfig {
 	public var newLink = true
 	public var toggleHiddenFiles = true
 
+	/// Creates a configuration with every option at its default.
 	public init() {}
 
 	// As written to a new config file.
@@ -131,6 +148,7 @@ public struct FinderConfig {
 		}
 	"""
 
+	/// One line describing every option, for the daemon log.
 	public var summary: String {
 		"enabled=\(enabled) newFile=\(newFileEnabled ? newFileTypes.map { $0.rawValue }.joined(separator: ",") : "off")"
 			+ " renameAfterCreate=\(renameAfterCreate) executableScripts=\(executableScripts)"
@@ -145,6 +163,9 @@ public struct FinderConfig {
 		case name(String)
 		case custom(CustomApp)
 
+		/// Decodes either a shorthand string or a { "label", "app" } object.
+		/// - Parameter decoder: The decoder positioned at the entry.
+		/// - Throws: A decoding error if the entry is neither.
 		init(from decoder: Decoder) throws {
 			if let name = try? decoder.singleValueContainer().decode(String.self) {
 				self = .name(name)
@@ -178,6 +199,12 @@ public struct FinderConfig {
 		var toggleHiddenFiles: Bool?
 	}
 
+	/// Converts names to enum cases.
+	/// - Parameters:
+	///   - names: The strings from the file.
+	///   - field: The key path, for the error message.
+	/// - Returns: One case per name.
+	/// - Throws: ConfigError for a name that is not a case.
 	private static func values<T: RawRepresentable>(_ names: [String], _ field: String) throws -> [T] where T.RawValue == String {
 		try names.map { name in
 			guard let value = T(rawValue: name) else {
@@ -187,6 +214,13 @@ public struct FinderConfig {
 		}
 	}
 
+	/// Validates the finder section. Unknown keys only warn; a wrong type or an
+	/// unknown entry rejects the whole file.
+	/// - Parameters:
+	///   - object: The section's JSON object.
+	///   - warnings: Receives non-fatal messages.
+	/// - Returns: The configuration, with defaults for absent keys.
+	/// - Throws: ConfigError for an invalid value.
 	public static func parse(_ object: [String: Any], _ warnings: inout [String]) throws -> FinderConfig {
 		warnUnknownKeys(object, known: ["enabled", "newFile", "openHere", "copyPath", "pasteAsFile", "links",
 			"pasteLinks", "newLink", "toggleHiddenFiles"], in: "finder.", &warnings)
@@ -236,7 +270,9 @@ public struct FinderConfig {
 		return config
 	}
 
-	// Reads only the finder section. Used by the extension; nil if unusable.
+	/// Reads only the finder section, for the sandboxed extension. A bad file gives
+	/// nil so the extension keeps its previous menu.
+	/// - Returns: The configuration, FinderConfig() if the section is absent, or nil if the file is unusable.
 	public static func load() -> FinderConfig? {
 		guard let data = try? readConfigData(),
 			let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }

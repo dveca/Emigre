@@ -10,8 +10,9 @@ tell application "Finder"
 end tell
 """
 
-// The folder shown by the front Finder window, or nil if Finder is not in front
-// or the window has no folder. Call on the main thread; answers there too.
+/// Finds the folder shown by the front Finder window, or nil if Finder is not in
+/// front or the window has no folder. Call on the main thread; answers there too.
+/// - Parameter completion: Receives the folder path, or nil if there is none.
 func activeFinderFolder(_ completion: @escaping (String?) -> Void) {
 	guard let app = NSWorkspace.shared.frontmostApplication, app.bundleIdentifier == "com.apple.finder" else {
 		completion(nil)
@@ -31,6 +32,10 @@ func activeFinderFolder(_ completion: @escaping (String?) -> Void) {
 	}
 }
 
+/// Reads the front window's AXDocument, which is a file URL for a folder window.
+/// Fast and needs no Automation permission, so it is tried first.
+/// - Parameter pid: The process ID of Finder.
+/// - Returns: The folder path, or nil if the window has no file URL.
 private func accessibilityFolder(_ pid: pid_t) -> String? {
 	let app = AXUIElementCreateApplication(pid)
 	AXUIElementSetMessagingTimeout(app, 0.5)
@@ -44,6 +49,9 @@ private func accessibilityFolder(_ pid: pid_t) -> String? {
 	return url.path
 }
 
+/// Asks Finder through osascript. Blocks until the script ends (a permission
+/// prompt can take a while), so call it off the main thread.
+/// - Returns: The folder path without a trailing slash, or nil on failure.
 private func scriptedFolder() -> String? {
 	let process = Process()
 	process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
@@ -63,6 +71,8 @@ private func scriptedFolder() -> String? {
 		log("warning: finder: cannot read the front window; check Privacy & Security > Automation")
 		return nil
 	}
+	// osascript appends a newline, and a folder alias ends in a slash; the
+	// root "/" is the one path that keeps its slash.
 	var path = String(decoding: data, as: UTF8.self)
 	if path.hasSuffix("\n") {
 		path.removeLast()

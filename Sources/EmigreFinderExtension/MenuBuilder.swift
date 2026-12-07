@@ -10,8 +10,10 @@ enum MenuCommand {
 }
 
 extension DVFinderSync {
-	// Finder does not show separators from extensions, so there are none.
-	// folder is the folder that was right-clicked.
+	/// Builds the Finder menu from the finder section of config.json. Finder does
+/// not show separators from extensions, so there are none.
+	/// - Parameter folder: The folder the menu is shown for.
+	/// - Returns: The menu with the enabled items.
 	func buildMenu(for folder: URL) -> NSMenu {
 		commands = []
 		let menu = NSMenu(title: "")
@@ -72,17 +74,35 @@ extension DVFinderSync {
 		return menu
 	}
 
+	/// Tells whether a folder is the Desktop.
+	///
+	/// - Parameter folder: Any folder.
+	/// - Returns: true if it is the user's Desktop.
 	private func isDesktop(_ folder: URL) -> Bool {
 		let desktop = URL(fileURLWithPath: realHomeDirectory() + "/Desktop").resolvingSymlinksInPath()
 		return folder.resolvingSymlinksInPath().standardizedFileURL.path == desktop.standardizedFileURL.path
 	}
 
+	/// Builds a request for the daemon.
+	/// - Parameters:
+	///   - action: What to do.
+	///   - type: The file type for a new file, if any.
+	///   - template: The template name for a new file, if any.
+	///   - app: The built-in app to open the folder with, if any.
+	///   - custom: The user-added app to open the folder with, if any.
+	/// - Returns: The menu command to attach to an item.
 	private func send(_ action: FinderAction, type: NewFileType? = nil, template: String? = nil,
 		app: OpenApp? = nil, custom: CustomApp? = nil) -> MenuCommand {
 		.send(FinderRequest(action: action, folder: "", type: type, template: template, app: app,
 			custom: custom))
 	}
 
+	/// Makes one menu item.
+	///
+	/// - Parameters:
+	///   - title: The text shown in the menu.
+	///   - command: What choosing the item does.
+	/// - Returns: A menu item wired to `performCommand`.
 	private func item(_ title: String, _ command: MenuCommand) -> NSMenuItem {
 		commands.append(command)
 		let item = NSMenuItem(title: title, action: #selector(performCommand(_:)), keyEquivalent: "")
@@ -90,6 +110,11 @@ extension DVFinderSync {
 		return item
 	}
 
+	/// Adds a titled submenu holding the given items.
+	/// - Parameters:
+	///   - title: The submenu title.
+	///   - items: The items inside it.
+	///   - menu: The menu to add it to.
 	private func addSubmenu(_ title: String, _ items: [NSMenuItem], to menu: NSMenu) {
 		guard !items.isEmpty else { return }
 		let submenu = NSMenu(title: title)

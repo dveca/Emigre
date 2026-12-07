@@ -42,6 +42,8 @@ func createConfigIfMissing() -> Bool {
 }
 
 private extension Array where Element == String {
+	/// A scratch array for parsing a section whose warnings are not needed.
+	/// The setter ignores writes, so appends are dropped.
 	static var discard: [String] {
 		get { [] }
 		set {}

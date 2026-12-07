@@ -13,6 +13,7 @@ struct FinderMenuView: View {
 
 	private let finder = FinderConfig()
 
+	/// The New File, Templates and Open Here sections.
 	var body: some View {
 		PaneScroll {
 			newFileSection
@@ -44,6 +45,7 @@ struct FinderMenuView: View {
 
 	// MARK: New File
 
+	/// The file types offered in the New File submenu and the options for new files.
 	private var newFileSection: some View {
 		DVSection("New File") {
 			DVToggle("New File submenu", isOn: config.boolBinding(["finder", "newFile", "enabled"]) { true },
@@ -93,6 +95,7 @@ struct FinderMenuView: View {
 
 	// MARK: Templates
 
+	/// The templates in ~/.config/emigre/templates, with add, create and remove.
 	private var templatesSection: some View {
 		DVSection("Templates", footer: "Templates take effect at once; they are files, not config settings, so there is nothing to save.") {
 			if state.templates.isEmpty {
@@ -142,6 +145,8 @@ struct FinderMenuView: View {
 		}
 	}
 
+	/// Runs a template operation and shows its result.
+	/// - Parameter body: Does the work; returns a message or throws.
 	private func runTemplate(_ body: () throws -> String) {
 		do {
 			state.templateMessage = try body()
@@ -153,6 +158,7 @@ struct FinderMenuView: View {
 		state.templates = TemplateStore.names()
 	}
 
+	/// Shows an open panel and copies the chosen file into the templates folder.
 	private func addTemplate() {
 		let panel = NSOpenPanel()
 		panel.canChooseFiles = true
@@ -172,6 +178,7 @@ struct FinderMenuView: View {
 		("net.kovidgoyal.kitty", "kitty")
 	]
 
+	/// The terminals the user can pick for Open Terminal Here.
 	private var terminalOptions: [DVPickerOption<String>] {
 		let current = config.root[["finder", "openHere", "terminalBundleID"]]?.stringValue ?? finder.terminalBundleID
 		var options = Self.terminals.filter { AppLookup.url(bundleID: $0.id) != nil || $0.id == current }
@@ -183,6 +190,7 @@ struct FinderMenuView: View {
 		return options
 	}
 
+	/// The apps in the Open Here submenu and the terminal choice.
 	private var openHereSection: some View {
 		DVSection("Open Here", footer: "Apps that are not installed are left out of the menu. Removing a built-in entry excludes it.") {
 			DVToggle("Open Here submenu", isOn: config.boolBinding(["finder", "openHere", "enabled"]) { true },
@@ -229,6 +237,8 @@ struct FinderMenuView: View {
 		}
 	}
 
+	/// Asks for an app and appends it as a custom Open Here entry.
+	/// - Parameter nodes: The current entries.
 	private func addCustomApp(to nodes: [JSONNode]) {
 		state.appMessage = nil
 		guard let url = AppLookup.choose(message: "Choose an app to open folders with.") else { return }
@@ -261,6 +271,10 @@ private struct OpenAppRow: View {
 	@EnvironmentObject private var config: ConfigDocument
 	@Environment(\.theme) private var theme
 
+	/// Gives a built-in app its menu name.
+	///
+	/// - Parameter app: A built-in Open Here app.
+	/// - Returns: Its display name.
 	static func builtinName(_ app: OpenApp) -> String {
 		switch app {
 		case .terminal: return "Terminal"
@@ -269,10 +283,14 @@ private struct OpenAppRow: View {
 		}
 	}
 
+	/// Stores the edited entry list.
+	///
+	/// - Parameter newNodes: The new entries, in menu order.
 	private func replace(_ newNodes: [JSONNode]) {
 		config.setOpenApps(newNodes)
 	}
 
+	/// One Open Here entry with reorder and remove buttons.
 	var body: some View {
 		HStack(spacing: 10) {
 			content
@@ -300,6 +318,7 @@ private struct OpenAppRow: View {
 		}
 	}
 
+	/// The entry's icon, name and status.
 	@ViewBuilder
 	private var content: some View {
 		if let name = node.stringValue, let app = OpenApp(rawValue: name) {
@@ -331,6 +350,10 @@ private struct OpenAppRow: View {
 		}
 	}
 
+	/// Draws an app icon for a row.
+	///
+	/// - Parameter url: The app, or nil if it is not installed.
+	/// - Returns: The app icon, dimmed when the app is missing.
 	private func icon(_ url: URL?) -> some View {
 		Image(nsImage: AppLookup.icon(url))
 			.resizable()

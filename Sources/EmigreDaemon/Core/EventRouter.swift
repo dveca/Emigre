@@ -23,6 +23,9 @@ final class EventRouter {
 	private(set) var lastRecovery: Date?
 	private(set) var lastRecoveryReason: String?
 
+	/// Creates the router.
+	///
+	/// - Parameter handlers: The handlers, in the order events are offered to them.
 	init(handlers: [EventHandler]) {
 		self.handlers = handlers
 	}

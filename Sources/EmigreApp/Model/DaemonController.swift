@@ -16,6 +16,7 @@ enum DaemonState: Equatable {
 	// Turned off with launchctl disable; stays off across restarts.
 	case disabled
 
+	/// true while the agent is loaded in launchd.
 	var isOn: Bool {
 		switch self {
 		case .running, .loaded: return true
@@ -23,6 +24,7 @@ enum DaemonState: Equatable {
 		}
 	}
 
+	/// A short label for the state.
 	var title: String {
 		switch self {
 		case .unknown: return "Checking..."
@@ -34,6 +36,7 @@ enum DaemonState: Equatable {
 		}
 	}
 
+	/// A sentence that tells the user what the state means and what to do.
 	var detail: String {
 		switch self {
 		case .unknown: return "Asking launchd about \(daemonLabel)."
@@ -60,6 +63,7 @@ final class DaemonController: ObservableObject {
 	var onChange: (() -> Void)?
 
 	let domain = "gui/\(getuid())"
+	/// The launchd service target, such as gui/501/com.donveca.Emigre.
 	var service: String {
 		"\(domain)/\(daemonLabel)"
 	}
@@ -110,6 +114,8 @@ final class DaemonController: ObservableObject {
 		return true
 	}
 
+	/// Works out the LaunchAgent state from files and launchctl.
+	///
 	/// - Returns: Whether the agent is missing, disabled, loaded or running (with its pid).
 	private func detect() async -> DaemonState {
 		let files = FileManager.default
@@ -136,6 +142,11 @@ final class DaemonController: ObservableObject {
 		return .stopped
 	}
 
+	/// Runs one lifecycle action. Only one runs at a time, and the state is
+	/// re-read afterwards so the UI never shows a stale value.
+	/// - Parameters:
+	///   - label: Shown while the action is running.
+	///   - work: Does the action and returns whether it worked and a message.
 	private func perform(_ label: String, _ work: () async -> (ok: Bool, message: String)) async {
 		guard busy == nil else { return }
 		busy = label
@@ -147,15 +158,20 @@ final class DaemonController: ObservableObject {
 		onChange?()
 	}
 
+	/// Waits without blocking the main thread.
+	///
+	/// - Parameter seconds: How long to wait without blocking the main thread.
 	private func sleep(_ seconds: Double) async {
 		try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
 	}
 
+	/// Asks launchd whether the service is loaded.
+	///
+	/// - Returns: true if launchctl knows the service (loaded, running or not).
 	private func isLoaded() async -> Bool {
 		await ProcessRunner.run(ProcessRunner.launchctl, ["print", service]).ok
 	}
 
-	// Option A: enable + bootstrap. Also re-enables the Finder extension.
 	/// Enables and bootstraps the agent and the Finder extension.
 	func turnOn() async {
 		await perform("Turning Emigre on...") {
@@ -191,7 +207,6 @@ final class DaemonController: ObservableObject {
 		}
 	}
 
-	// Option A: disable + bootout. Nothing is uninstalled; permissions are kept.
 	/// Disables and boots out the agent and the Finder extension; nothing is uninstalled.
 	func turnOff() async {
 		await perform("Turning Emigre off...") {
@@ -226,7 +241,6 @@ final class DaemonController: ObservableObject {
 		}
 	}
 
-	// Removes everything install.sh put in place. Returns one line per step.
 	/// Removes the agent, extension registration, config folder, binary and app.
 	/// - Returns: One report line per step.
 	func uninstall() async -> [String] {
@@ -271,6 +285,11 @@ final class DaemonController: ObservableObject {
 		return report
 	}
 
+	/// Moves an item to the Trash instead of deleting it.
+	/// - Parameters:
+	///   - path: What to move.
+	///   - name: How to call it in the report.
+	/// - Returns: One report line.
 	private func trash(_ path: String, _ name: String) -> String {
 		guard FileManager.default.fileExists(atPath: path) else { return "Nothing to remove for \(name)" }
 		do {

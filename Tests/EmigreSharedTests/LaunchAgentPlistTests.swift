@@ -4,6 +4,7 @@ import Foundation
 import Testing
 @testable import EmigreShared
 
+/// The generated plist names the given binary and both Mach services.
 @Test func launchAgentPlistPointsAtTheGivenBinary() throws {
 	let text = try #require(launchAgentPlistText(programPath: embeddedDaemonPath))
 	let path = NSTemporaryDirectory() + "emigre-test-\(UUID().uuidString).plist"
@@ -14,6 +15,7 @@ import Testing
 	#expect(text.contains(finderServiceName))
 }
 
+/// A missing plist file gives no program path instead of crashing.
 @Test func missingPlistHasNoProgramPath() {
 	#expect(launchAgentProgramPath(plistPath: "/nonexistent/none.plist") == nil)
 }

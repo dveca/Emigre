@@ -12,6 +12,10 @@ SRC_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$SRC_DIR" || exit 1
 failed=0
 
+# Records a failed check without stopping, so every check still runs.
+# Arguments:
+#	$*  the message to print
+# Sets: failed=1, which makes the script exit non-zero at the end.
 fail() {
 	echo "FAIL: $*" >&2
 	failed=1

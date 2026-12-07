@@ -19,6 +19,10 @@ final class HealthMonitor: ObservableObject {
 	@Published private(set) var refreshedAt: Date?
 	@Published private(set) var refreshing = false
 
+	/// Re-reads the daemon status and the extension state.
+	/// - Parameters:
+	///   - daemonOn: Whether launchd has the agent loaded; if not, the daemon is not asked.
+	///   - control: The connection to ask.
 	func refresh(daemonOn: Bool, control: ControlClient) async {
 		refreshing = true
 		status = daemonOn ? await control.status() : nil
@@ -28,13 +32,16 @@ final class HealthMonitor: ObservableObject {
 		refreshing = false
 	}
 
+	/// Takes a status that another caller already fetched, for example while waiting for a save to apply.
+	/// - Parameter fresh: The status the daemon just reported.
 	func update(_ fresh: DaemonStatus) {
 		status = fresh
 		statusMissing = false
 	}
 
-	// pluginkit marks the user's choice with + or -; without a mark the
-	// system default applies, which the containing app can ask about.
+	/// Asks pluginkit about the Finder extension.
+	///
+	/// - Returns: Whether the Finder extension is registered and enabled.
 	private func detectExtension() async -> ExtensionState {
 		let result = await ProcessRunner.run(ProcessRunner.pluginkit, ["-m", "-i", finderExtensionID])
 		for line in result.output.split(separator: "\n") where line.contains(finderExtensionID) {

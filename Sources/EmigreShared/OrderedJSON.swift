@@ -11,10 +11,12 @@ public enum JSONPathItem: Equatable, ExpressibleByStringLiteral, ExpressibleByIn
 	case key(String)
 	case index(Int)
 
+	/// Lets a string literal stand for a key in a path, as in `root[["zoom", "enabled"]]`.
 	public init(stringLiteral value: String) {
 		self = .key(value)
 	}
 
+	/// Lets an integer literal stand for an array index in a path.
 	public init(integerLiteral value: Int) {
 		self = .index(value)
 	}
@@ -26,6 +28,11 @@ public struct JSONMember: Equatable {
 	public var key: String
 	public var value: JSONNode
 
+	/// Creates a member.
+	///
+	/// - Parameters:
+	///   - key: The member name.
+	///   - value: The member value.
 	public init(_ key: String, _ value: JSONNode) {
 		self.key = key
 		self.value = value
@@ -35,6 +42,9 @@ public struct JSONMember: Equatable {
 public struct JSONParseError: Error, CustomStringConvertible {
 	public let description: String
 
+	/// Creates a parse error.
+	///
+	/// - Parameter description: The message, including the line number.
 	public init(description: String) {
 		self.description = description
 	}
@@ -52,10 +62,18 @@ public indirect enum JSONNode: Equatable {
 
 	// MARK: Building
 
+	/// Builds an integer node.
+	///
+	/// - Parameter value: A whole number.
+	/// - Returns: A number node holding its decimal text.
 	public static func int(_ value: Int) -> JSONNode {
 		.number(String(value))
 	}
 
+	/// Builds a decimal node.
+	///
+	/// - Parameter value: A number; NaN and infinity become 0.
+	/// - Returns: A number node. Whole values are written without a decimal point.
 	public static func double(_ value: Double) -> JSONNode {
 		guard value.isFinite else { return .number("0") }
 		if value == value.rounded() && abs(value) < 1e15 {
@@ -64,50 +82,68 @@ public indirect enum JSONNode: Equatable {
 		return .number(String(value))
 	}
 
+	/// Builds an array of strings.
+	///
+	/// - Parameter values: Strings.
+	/// - Returns: An array node whose layout is chosen when it is written.
 	public static func strings(_ values: [String]) -> JSONNode {
 		.array(values.map { .string($0) }, inline: nil)
 	}
 
+	/// Builds an object node.
+	///
+	/// - Parameter members: Members in the order to write them.
+	/// - Returns: An object node whose layout is chosen when it is written.
 	public static func object(_ members: [JSONMember]) -> JSONNode {
 		.object(members, inline: nil)
 	}
 
 	// MARK: Reading
 
+	/// The string, or nil for any other kind of node.
 	public var stringValue: String? {
 		if case .string(let value) = self { return value }
 		return nil
 	}
 
+	/// The boolean, or nil for any other kind of node.
 	public var boolValue: Bool? {
 		if case .bool(let value) = self { return value }
 		return nil
 	}
 
+	/// The number as a Double, or nil if this is not a number.
 	public var doubleValue: Double? {
 		if case .number(let raw) = self { return Double(raw) }
 		return nil
 	}
 
+	/// The number as an Int, or nil if it is not a whole number or is too large.
 	public var intValue: Int? {
 		guard let value = doubleValue, value == value.rounded(), abs(value) < 1e15 else { return nil }
 		return Int(value)
 	}
 
+	/// The items, or nil if this is not an array.
 	public var arrayValue: [JSONNode]? {
 		if case .array(let items, _) = self { return items }
 		return nil
 	}
 
+	/// The members in file order, or nil if this is not an object.
 	public var members: [JSONMember]? {
 		if case .object(let members, _) = self { return members }
 		return nil
 	}
 
+	/// The strings of an array, skipping items that are not strings; nil if not an array.
 	public var stringArray: [String]? {
 		arrayValue?.compactMap { $0.stringValue }
 	}
 
+	/// Reads or writes the node at a path.
+	/// - Parameter path: Keys and indexes leading to the node.
+	/// - Returns: The node, or nil if any step is missing. Assigning nil removes it.
 	public subscript(path: JSONPath) -> JSONNode? {
 		get {
 			var node: JSONNode? = self
@@ -128,8 +164,10 @@ public indirect enum JSONNode: Equatable {
 		}
 	}
 
-	// nil removes. Missing objects on the way are created; an index past the end
-	// appends only when it is exactly the count.
+	/// Writes or removes the node at a path.
+	/// - Parameters:
+	///   - value: The new node, or nil to remove.
+	///   - path: What is left of the path to walk.
 	private mutating func set(_ value: JSONNode?, at path: ArraySlice<JSONPathItem>) {
 		guard let first = path.first else {
 			self = value ?? .null
@@ -196,6 +234,10 @@ public indirect enum JSONNode: Equatable {
 
 	// MARK: Parsing
 
+	/// Parses JSON text, keeping order, number literals and layout flags.
+	/// - Parameter data: UTF-8 text; a byte order mark is tolerated.
+	/// - Returns: The root node.
+	/// - Throws: JSONParseError with a line number.
 	public static func parse(_ data: Data) throws -> JSONNode {
 		var parser = Parser(bytes: [UInt8](data))
 		// A UTF-8 byte order mark is tolerated (and not written back).
@@ -215,24 +257,38 @@ public indirect enum JSONNode: Equatable {
 		let bytes: [UInt8]
 		var position = 0
 
+		/// Builds a parse error with a line number.
+		///
+		/// - Parameter message: What was wrong.
+		/// - Returns: An error that includes the current line.
 		func failure(_ message: String) -> JSONParseError {
 			// Report a 1-based line number, which is what an editor shows.
 			let line = bytes[..<min(position, bytes.count)].filter { $0 == 0x0A }.count + 1
 			return JSONParseError(description: "\(message) (line \(line))")
 		}
 
+		/// Skips the four JSON whitespace bytes.
 		mutating func skipWhitespace() {
 			while position < bytes.count, [0x20, 0x09, 0x0A, 0x0D].contains(bytes[position]) {
 				position += 1
 			}
 		}
 
+		/// Skips whitespace and consumes one required byte.
+		/// - Parameters:
+		///   - byte: The byte that must come next.
+		///   - what: A description for the error.
+		/// - Throws: JSONParseError if the byte is not there.
 		mutating func expect(_ byte: UInt8, _ what: String) throws {
 			skipWhitespace()
 			guard position < bytes.count, bytes[position] == byte else { throw failure("expected \(what)") }
 			position += 1
 		}
 
+		/// Parses any value. Depth is limited so a hostile file cannot overflow the stack.
+		/// - Parameter depth: How deeply the value is nested.
+		/// - Returns: The node.
+		/// - Throws: JSONParseError on bad syntax.
 		mutating func value(depth: Int) throws -> JSONNode {
 			guard depth < 100 else { throw failure("nested too deeply") }
 			skipWhitespace()
@@ -258,11 +314,18 @@ public indirect enum JSONNode: Equatable {
 			}
 		}
 
-		// True when the container from start up to the current position has no line break.
+		/// Tells whether a container stayed on one line.
+		///
+		/// - Parameter start: The byte offset where the container began.
+		/// - Returns: true if the container so far has no line break, so it is written back on one line.
 		func isSingleLine(from start: Int) -> Bool {
 			!bytes[start..<position].contains(0x0A)
 		}
 
+		/// Parses an object, remembering whether it was written on one line.
+		/// - Parameter depth: The nesting depth.
+		/// - Returns: The object node.
+		/// - Throws: JSONParseError on bad syntax.
 		mutating func object(depth: Int) throws -> JSONNode {
 			let start = position
 			position += 1
@@ -291,6 +354,10 @@ public indirect enum JSONNode: Equatable {
 			}
 		}
 
+		/// Parses an array, remembering whether it was written on one line.
+		/// - Parameter depth: The nesting depth.
+		/// - Returns: The array node.
+		/// - Throws: JSONParseError on bad syntax.
 		mutating func array(depth: Int) throws -> JSONNode {
 			let start = position
 			position += 1
@@ -313,6 +380,9 @@ public indirect enum JSONNode: Equatable {
 			}
 		}
 
+		/// Consumes true, false or null.
+		/// - Parameter word: The expected word.
+		/// - Throws: JSONParseError if the text differs.
 		mutating func literal(_ word: String) throws {
 			let expected = Array(word.utf8)
 			guard bytes.count - position >= expected.count,
@@ -322,8 +392,13 @@ public indirect enum JSONNode: Equatable {
 			position += expected.count
 		}
 
+		/// Reads a number token. The text is kept as written (12 stays 12).
+		/// - Returns: The literal text.
+		/// - Throws: JSONParseError if it is not a valid JSON number.
 		mutating func number() throws -> String {
 			let start = position
+			/// Consumes a run of decimal digits.
+			/// - Returns: How many digits were read.
 			func digits() -> Int {
 				let first = position
 				while position < bytes.count, (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(bytes[position]) {
@@ -351,6 +426,10 @@ public indirect enum JSONNode: Equatable {
 			return String(decoding: bytes[start..<position], as: UTF8.self)
 		}
 
+		/// Reads four hex digits of a \u escape.
+		///
+		/// - Returns: The value of the four hex digits after \u.
+		/// - Throws: JSONParseError if they are not hex.
 		mutating func hexQuad() throws -> UInt32 {
 			guard bytes.count - position >= 4,
 				let value = UInt32(String(decoding: bytes[position..<position + 4], as: UTF8.self), radix: 16) else {
@@ -360,6 +439,9 @@ public indirect enum JSONNode: Equatable {
 			return value
 		}
 
+		/// Parses a string with all JSON escapes, including surrogate pairs.
+		/// - Returns: The decoded text.
+		/// - Throws: JSONParseError for bad escapes or a raw control character.
 		mutating func string() throws -> String {
 			position += 1
 			var buffer: [UInt8] = []
@@ -418,7 +500,9 @@ public indirect enum JSONNode: Equatable {
 
 	// MARK: Writing
 
-	// Tab indented, with a final line break.
+	/// Writes the tree as text.
+	///
+	/// - Returns: The tree as tab-indented text with a final line break.
 	public func serialized() -> String {
 		var out = ""
 		JSONNode.write(self, indent: 0, into: &out)
@@ -427,10 +511,18 @@ public indirect enum JSONNode: Equatable {
 
 	private static let maxInlineColumns = 100
 
+	/// Makes an indent.
+	///
+	/// - Parameter count: The indent depth.
+	/// - Returns: That many tab characters.
 	private static func tabs(_ count: Int) -> String {
 		String(repeating: "\t", count: count)
 	}
 
+	/// Quotes a string for JSON.
+	///
+	/// - Parameter text: Any string.
+	/// - Returns: The text as a JSON string literal with escapes.
 	public static func quoted(_ text: String) -> String {
 		var out = "\""
 		for scalar in text.unicodeScalars {
@@ -453,6 +545,7 @@ public indirect enum JSONNode: Equatable {
 		return out + "\""
 	}
 
+	/// true for strings, numbers, booleans and null.
 	private var isScalar: Bool {
 		switch self {
 		case .object, .array: return false
@@ -460,7 +553,10 @@ public indirect enum JSONNode: Equatable {
 		}
 	}
 
-	// Everything on one line, whatever the flags say.
+	/// Writes a node on one line.
+	///
+	/// - Parameter node: Any node.
+	/// - Returns: The node on one line, whatever its layout flags say.
 	private static func inlineText(_ node: JSONNode) -> String {
 		switch node {
 		case .string(let text): return quoted(text)
@@ -475,8 +571,12 @@ public indirect enum JSONNode: Equatable {
 		}
 	}
 
-	// New containers (flag nil) go on one line when they hold only scalars or
-	// arrays of scalars and the line stays short.
+	/// Decides the layout of a new container (flag nil): one line when it holds only
+	/// scalars, or arrays of scalars, and the line stays short.
+	/// - Parameters:
+	///   - node: The container.
+	///   - indent: The depth it will be written at.
+	/// - Returns: true to write it on one line.
 	private static func fitsOnOneLine(_ node: JSONNode, indent: Int) -> Bool {
 		let children: [JSONNode]
 		switch node {
@@ -495,6 +595,11 @@ public indirect enum JSONNode: Equatable {
 		return simple && inlineText(node).count + indent * 4 <= maxInlineColumns
 	}
 
+	/// Appends a node to the output.
+	/// - Parameters:
+	///   - node: The node to write.
+	///   - indent: The current depth.
+	///   - out: The text being built.
 	private static func write(_ node: JSONNode, indent: Int, into out: inout String) {
 		if node.isScalar || fitsOnOneLine(node, indent: indent) {
 			out += inlineText(node)

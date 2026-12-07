@@ -15,10 +15,12 @@ struct DVShortcutField: View {
 	@EnvironmentObject private var recorder: KeyRecorder
 	@Environment(\.theme) private var theme
 
+	/// true while this field is the one being recorded.
 	private var recording: Bool {
 		recorder.activeID == id
 	}
 
+	/// A button showing the shortcut; click, then press the new keys.
 	var body: some View {
 		DVRowLayout(title: "Shortcut", caption: recording ? (recorder.message ?? caption) : caption, help: help) {
 			VStack(alignment: .trailing, spacing: 2) {

@@ -14,6 +14,7 @@ struct DiagnosticsView: View {
 	private static let extensionLogCommand =
 		"/usr/bin/log show --last 10m --predicate 'subsystem == \"com.donveca.Emigre\"'"
 
+	/// The log and config tools: open the logs, open the config, run the config check.
 	var body: some View {
 		PaneScroll {
 			DVSection("Logs") {
@@ -95,6 +96,8 @@ struct DiagnosticsView: View {
 		}
 	}
 
+	/// Opens a log file in Console.
+	/// - Parameter path: The log file; a message is shown if it does not exist yet.
 	private func openLog(_ path: String) {
 		guard FileManager.default.fileExists(atPath: path) else {
 			state.message = "\(path) does not exist yet. It is created when EmigreDaemon first runs."
@@ -106,6 +109,7 @@ struct DiagnosticsView: View {
 		state.message = nil
 	}
 
+	/// Runs the daemon's --check-config and shows its output.
 	private func runCheck() {
 		state.running = true
 		Task {

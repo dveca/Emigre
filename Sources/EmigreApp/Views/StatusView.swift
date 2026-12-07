@@ -11,6 +11,8 @@ enum SettingsPane {
 	static let deviceControl = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
 	static let inputMonitoring = "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"
 
+	/// Opens a System Settings pane.
+	/// - Parameter address: An x-apple.systempreferences URL.
 	static func open(_ address: String) {
 		if let url = URL(string: address) {
 			NSWorkspace.shared.open(url)
@@ -28,6 +30,7 @@ struct HealthRow: View {
 	var action: (() -> Void)?
 	@Environment(\.theme) private var theme
 
+	/// One health line: badge, title, detail and an optional button.
 	var body: some View {
 		HStack(alignment: .center, spacing: 10) {
 			BadgeView(badge: badge)
@@ -53,6 +56,7 @@ struct StatusView: View {
 
 	private let dateFormat = Date.FormatStyle(date: .abbreviated, time: .standard)
 
+	/// The service state, permissions and setup help.
 	var body: some View {
 		PaneScroll {
 			if let banner = versionProblem {
@@ -125,6 +129,7 @@ struct StatusView: View {
 		}
 	}
 
+	/// The text for checks that cannot run because the daemon is off.
 	private var daemonQuiet: String {
 		switch daemon.state {
 		case .disabled, .stopped: return "Turn Emigre on to check."
@@ -134,6 +139,7 @@ struct StatusView: View {
 		}
 	}
 
+	/// A banner when the running daemon is not the version bundled with this app.
 	private var versionProblem: (title: String, detail: String)? {
 		if let status = health.status, status.version != emigreVersion {
 			return ("EmigreDaemon \(status.version) is running; this app is \(emigreVersion)",
@@ -146,28 +152,33 @@ struct StatusView: View {
 		return nil
 	}
 
+	/// Status of Device Control and Data Access (Accessibility before macOS 27).
 	private var accessibilityBadge: Badge {
 		guard let status = health.status else { return .unknown }
 		return status.accessibility ? .ok : .bad
 	}
 
+	/// Explains the Device Control and Data Access state.
 	private var accessibilityDetail: String {
 		guard let status = health.status else { return daemonQuiet }
 		return status.accessibility ? "Granted. Needed for the event tap, renaming new files and Toggle Hidden Files."
 			: "Missing. Scroll zoom and hotkeys cannot work; EmigreDaemon restarts itself once it is granted."
 	}
 
+	/// Status of Input Monitoring.
 	private var inputBadge: Badge {
 		guard let status = health.status else { return .unknown }
 		return status.inputMonitoring ? .ok : .bad
 	}
 
+	/// Explains the Input Monitoring state.
 	private var inputDetail: String {
 		guard let status = health.status else { return daemonQuiet }
 		return status.inputMonitoring ? "Granted. Lets EmigreDaemon see scroll and key events."
 			: "Missing. Grant it, then click Restart."
 	}
 
+	/// Status of the Finder extension.
 	private var extensionBadge: Badge {
 		switch health.extensionState {
 		case .enabled: return .ok
@@ -177,6 +188,7 @@ struct StatusView: View {
 		}
 	}
 
+	/// Explains the Finder extension state.
 	private var extensionDetail: String {
 		switch health.extensionState {
 		case .enabled: return "Enabled. Right-click empty space in a Finder window to see the menu."
@@ -188,11 +200,13 @@ struct StatusView: View {
 		}
 	}
 
+	/// Status of the event tap.
 	private var tapBadge: Badge {
 		guard let status = health.status else { return .unknown }
 		return status.tap == .running ? .ok : .bad
 	}
 
+	/// Explains the event tap state and the last recovery.
 	private var tapDetail: String {
 		guard let status = health.status else { return daemonQuiet }
 		var text: String
@@ -210,12 +224,14 @@ struct StatusView: View {
 		return text
 	}
 
+	/// Status of the config file as the daemon last read it.
 	private var configBadge: Badge {
 		guard let status = health.status else { return .unknown }
 		if status.configError != nil { return .bad }
 		return status.configWarnings.isEmpty ? .ok : .warning
 	}
 
+	/// Explains the config state, errors and warnings.
 	private var configDetail: String {
 		guard let status = health.status else { return daemonQuiet }
 		if let error = status.configError {

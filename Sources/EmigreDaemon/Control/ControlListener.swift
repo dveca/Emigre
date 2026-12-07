@@ -12,6 +12,11 @@ private final class ControlEndpoint: NSObject, DaemonControl {
 	// Main thread only.
 	private var suspended = false
 
+	/// Creates the listener or endpoint.
+	///
+	/// - Parameters:
+	///   - status: Produces the current daemon status on the main thread.
+	///   - hotkeys: The hotkey handler to pause and resume.
 	init(status: @escaping () -> DaemonStatus, hotkeys: HotkeyHandler) {
 		self.status = status
 		self.hotkeys = hotkeys
@@ -62,6 +67,11 @@ final class ControlListener: NSObject, NSXPCListenerDelegate {
 	private let status: () -> DaemonStatus
 	private let hotkeys: HotkeyHandler
 
+	/// Creates the listener or endpoint.
+	///
+	/// - Parameters:
+	///   - status: Produces the current daemon status on the main thread.
+	///   - hotkeys: The hotkey handler to pause and resume.
 	init(status: @escaping () -> DaemonStatus, hotkeys: HotkeyHandler) {
 		self.status = status
 		self.hotkeys = hotkeys

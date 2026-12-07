@@ -20,6 +20,7 @@ struct AppearanceView: View {
 		"warningColor": ("Warning", "Check badges and unsaved changes")
 	]
 
+	/// The preset choices for the picker; System is spelled out because its colors follow macOS.
 	private var presetOptions: [DVPickerOption<String>] {
 		ThemeConfig.presetNames.map { name in
 			DVPickerOption(value: name, title: name == ThemeConfig.systemPreset
@@ -27,6 +28,7 @@ struct AppearanceView: View {
 		}
 	}
 
+	/// The Theme section (preset picker and cards) and the Colors section.
 	var body: some View {
 		PaneScroll {
 			DVSection("Theme", footer: "Changes show at once; Save writes them to config.json under \"theme\". EmigreDaemon ignores this section.") {
@@ -64,6 +66,7 @@ private struct PresetStrip: View {
 	let choose: (String) -> Void
 	@Environment(\.theme) private var theme
 
+	/// The row of preset cards, each a swatch with a button.
 	var body: some View {
 		HStack(alignment: .top, spacing: 12) {
 			ForEach(ThemeConfig.presetNames, id: \.self) { name in
@@ -82,6 +85,9 @@ private struct PresetStrip: View {
 		}
 	}
 
+	/// Draws a small mock window in a preset's colors.
+	/// - Parameter name: A preset name.
+	/// - Returns: The swatch; System is drawn half light and half dark.
 	@ViewBuilder
 	private func swatch(_ name: String) -> some View {
 		let tokens = ThemeConfig.presetTokens(name)

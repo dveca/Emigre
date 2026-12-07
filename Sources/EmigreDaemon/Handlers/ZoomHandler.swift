@@ -116,6 +116,8 @@ final class ZoomHandler: EventHandler {
 		}
 		lastScrollNanos = now
 
+		/// Logs the decision for this event when verbose logging is on.
+		/// - Parameter action: What was decided, for the log.
 		func trace(_ action: String) {
 			if verbose {
 				log("app=\(bundleID ?? "unknown") continuous=\(continuous) line=\(line)"
