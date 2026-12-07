@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.donveca.Emigre</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/local/bin/emigred</string>
+	</array>
+	<!-- The Finder extension (.finder) and Emigre.app (.control) connect here;
+		launchd starts emigred on demand. Each accepts only its own client. -->
+	<key>MachServices</key>
+	<dict>
+		<key>com.donveca.Emigre.finder</key>
+		<true/>
+		<key>com.donveca.Emigre.control</key>
+		<true/>
+	</dict>
+	<key>RunAtLoad</key>
+	<true/>
+	<!-- Restart after a failure only; a clean exit (status 0) stays stopped. -->
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+	</dict>
+	<key>ThrottleInterval</key>
+	<integer>5</integer>
+	<key>LimitLoadToSessionType</key>
+	<string>Aqua</string>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+	<key>StandardOutPath</key>
+	<string>/tmp/emigre.out.log</string>
+	<key>StandardErrorPath</key>
+	<string>/tmp/emigre.err.log</string>
+</dict>
+</plist>

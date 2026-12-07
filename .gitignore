@@ -9,7 +9,7 @@ xcuserdata/
 *.dSYM/
 
 # Local binaries
-/dvdaemon
+/emigred
 *.o
 
 # Local config and secrets

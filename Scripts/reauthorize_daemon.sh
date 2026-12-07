@@ -1,18 +1,18 @@
 #!/bin/zsh
 set -euo pipefail
 
-# Recopies the release dvdaemon binary to /usr/local/bin/dvdaemon,
+# Recopies the release emigred binary to /usr/local/bin/emigred,
 # ad-hoc signs it, and restarts the user LaunchAgent.
 
-REPO_DIR="$HOME/Code/DVDaemon"
-BIN_SRC="$REPO_DIR/.build/release/dvdaemon"
-BIN_DST="/usr/local/bin/dvdaemon"
-SERVICE="gui/$(id -u)/com.dveca.dvdaemon"
+REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+BIN_SRC="$REPO_DIR/.build/release/emigred"
+BIN_DST="/usr/local/bin/emigred"
+SERVICE="gui/$(id -u)/com.donveca.Emigre"
 
 # Pass --build if you also want to recompile before copying
 if [[ "${1:-}" == "--build" ]]; then
 	echo "Building release binary..."
-	swift build --package-path "$REPO_DIR" -c release --product dvdaemon
+	swift build --package-path "$REPO_DIR" -c release --product emigred
 fi
 
 if [[ ! -f "$BIN_SRC" ]]; then
@@ -21,11 +21,11 @@ if [[ ! -f "$BIN_SRC" ]]; then
 	exit 1
 fi
 
-echo "Copying dvdaemon to $BIN_DST..."
+echo "Copying emigred to $BIN_DST..."
 sudo install -m 755 "$BIN_SRC" "$BIN_DST"
 
 echo "Ad-hoc signing $BIN_DST..."
-sudo codesign --force --sign - "$BIN_DST"
+sudo codesign --force --sign - --identifier "com.donveca.Emigre.daemon" "$BIN_DST"
 
 echo "Restarting $SERVICE..."
 launchctl kickstart -k "$SERVICE"

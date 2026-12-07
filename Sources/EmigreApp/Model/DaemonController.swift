@@ -1,0 +1,229 @@
+import AppKit
+import EmigreShared
+
+enum DaemonState: Equatable {
+	case unknown
+	// The binary or the LaunchAgent plist is missing: run install.sh.
+	case notInstalled
+	case running(pid: Int)
+	// Loaded in launchd but not running at this moment (launchd starts it on demand).
+	case loaded
+	// Not loaded, and no "disabled" override: for example after a failed start.
+	case stopped
+	// Turned off with launchctl disable; stays off across restarts.
+	case disabled
+
+	var isOn: Bool {
+		switch self {
+		case .running, .loaded: return true
+		default: return false
+		}
+	}
+
+	var title: String {
+		switch self {
+		case .unknown: return "Checking..."
+		case .notInstalled: return "Not installed"
+		case .running: return "Running"
+		case .loaded: return "On (idle)"
+		case .stopped: return "Stopped"
+		case .disabled: return "Off"
+		}
+	}
+
+	var detail: String {
+		switch self {
+		case .unknown: return "Asking launchd about \(daemonLabel)."
+		case .notInstalled: return "Run ./install.sh in the Emigre source folder to install emigred."
+		case .running(let pid): return "emigred is running (pid \(pid)). Closing this window does not stop it."
+		case .loaded: return "Loaded in launchd; it starts on demand."
+		case .stopped: return "Installed but not loaded. Turn it on to start it."
+		case .disabled: return "Turned off. Zoom, hotkeys and Finder menu actions are inactive until you turn it on."
+		}
+	}
+}
+
+// Reads and changes the LaunchAgent with launchctl, always off the main thread.
+@MainActor
+final class DaemonController: ObservableObject {
+	@Published private(set) var state: DaemonState = .unknown
+	// What is being done right now, or nil.
+	@Published private(set) var busy: String?
+	@Published private(set) var lastResult: String?
+	@Published private(set) var lastFailed = false
+	// Called after every action, so the health checks refresh too.
+	var onChange: (() -> Void)?
+
+	let domain = "gui/\(getuid())"
+	var service: String {
+		"\(domain)/\(daemonLabel)"
+	}
+	let plistPath = realHomeDirectory() + "/Library/LaunchAgents/\(daemonLabel).plist"
+
+	func refresh() async {
+		state = await detect()
+	}
+
+	private func detect() async -> DaemonState {
+		let files = FileManager.default
+		guard files.isExecutableFile(atPath: daemonBinaryPath), files.fileExists(atPath: plistPath) else {
+			return .notInstalled
+		}
+		let printed = await ProcessRunner.run(ProcessRunner.launchctl, ["print", service])
+		if printed.ok {
+			for line in printed.output.split(separator: "\n") {
+				let trimmed = line.trimmingCharacters(in: .whitespaces)
+				if trimmed.hasPrefix("pid = "), let pid = Int(trimmed.dropFirst(6)) {
+					return .running(pid: pid)
+				}
+			}
+			return .loaded
+		}
+		let overrides = await ProcessRunner.run(ProcessRunner.launchctl, ["print-disabled", domain])
+		for line in overrides.output.split(separator: "\n") where line.contains("\"\(daemonLabel)\"") {
+			// "disabled" on current macOS, "true" on older releases.
+			if line.contains("=> disabled") || line.contains("=> true") {
+				return .disabled
+			}
+		}
+		return .stopped
+	}
+
+	private func perform(_ label: String, _ work: () async -> (ok: Bool, message: String)) async {
+		guard busy == nil else { return }
+		busy = label
+		let result = await work()
+		busy = nil
+		lastResult = result.message
+		lastFailed = !result.ok
+		await refresh()
+		onChange?()
+	}
+
+	private func sleep(_ seconds: Double) async {
+		try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+	}
+
+	private func isLoaded() async -> Bool {
+		await ProcessRunner.run(ProcessRunner.launchctl, ["print", service]).ok
+	}
+
+	// Option A: enable + bootstrap. Also re-enables the Finder extension.
+	func turnOn() async {
+		await perform("Turning Emigre on...") {
+			guard FileManager.default.fileExists(atPath: plistPath) else {
+				return (false, "The LaunchAgent plist is missing. Run ./install.sh.")
+			}
+			let enabled = await ProcessRunner.run(ProcessRunner.launchctl, ["enable", service])
+			if !enabled.ok {
+				return (false, "launchctl enable failed: \(enabled.text)")
+			}
+			var started = await isLoaded()
+			var failure = ""
+			for _ in 0..<5 where !started {
+				let result = await ProcessRunner.run(ProcessRunner.launchctl, ["bootstrap", domain, plistPath])
+				started = result.ok
+				if !result.ok {
+					failure = result.text
+					// bootstrap fails when the service is already loaded.
+					started = await isLoaded()
+					if !started {
+						await sleep(1)
+					}
+				}
+			}
+			guard started else {
+				return (false, "launchctl bootstrap failed: \(failure)")
+			}
+			let finder = await ProcessRunner.run(ProcessRunner.pluginkit, ["-e", "use", "-i", finderExtensionID])
+			if !finder.ok {
+				return (false, "Emigre is on, but the Finder extension could not be enabled: \(finder.text)")
+			}
+			return (true, "Emigre is on.")
+		}
+	}
+
+	// Option A: disable + bootout. Nothing is uninstalled; permissions are kept.
+	func turnOff() async {
+		await perform("Turning Emigre off...") {
+			let disabled = await ProcessRunner.run(ProcessRunner.launchctl, ["disable", service])
+			if !disabled.ok {
+				return (false, "launchctl disable failed: \(disabled.text)")
+			}
+			_ = await ProcessRunner.run(ProcessRunner.launchctl, ["bootout", service])
+			// bootout can finish asynchronously.
+			for _ in 0..<20 {
+				if !(await isLoaded()) { break }
+				await sleep(0.5)
+			}
+			if await isLoaded() {
+				return (false, "emigred did not stop within 10 seconds.")
+			}
+			// Without the daemon the menu items could not do anything.
+			_ = await ProcessRunner.run(ProcessRunner.pluginkit, ["-e", "ignore", "-i", finderExtensionID])
+			return (true, "Emigre is off and stays off after a restart until you turn it on.")
+		}
+	}
+
+	func restart() async {
+		await perform("Restarting emigred...") {
+			guard await isLoaded() else {
+				return (false, "Emigre is off. Turn it on instead.")
+			}
+			let result = await ProcessRunner.run(ProcessRunner.launchctl, ["kickstart", "-k", service])
+			return result.ok ? (true, "emigred restarted.") : (false, "launchctl kickstart failed: \(result.text)")
+		}
+	}
+
+	// Removes everything install.sh put in place. Returns one line per step.
+	func uninstall() async -> [String] {
+		var report: [String] = []
+		await perform("Uninstalling Emigre...") {
+			let files = FileManager.default
+			_ = await ProcessRunner.run(ProcessRunner.launchctl, ["bootout", service])
+			for _ in 0..<20 {
+				if !(await isLoaded()) { break }
+				await sleep(0.5)
+			}
+			report.append(await isLoaded() ? "FAILED: emigred is still loaded" : "Stopped emigred")
+			// Clears a "disabled" override, so a later install starts normally.
+			_ = await ProcessRunner.run(ProcessRunner.launchctl, ["enable", service])
+			report.append("Cleared the launchctl disable override")
+			do {
+				if files.fileExists(atPath: plistPath) {
+					try files.removeItem(atPath: plistPath)
+				}
+				report.append("Removed \(plistPath)")
+			} catch {
+				report.append("FAILED: remove \(plistPath): \(error.localizedDescription)")
+			}
+			_ = await ProcessRunner.run(ProcessRunner.pluginkit, ["-e", "ignore", "-i", finderExtensionID])
+			let removed = await ProcessRunner.run(ProcessRunner.pluginkit, ["-r", installedExtensionPath])
+			report.append(removed.ok ? "Unregistered the Finder extension"
+				: "FAILED: pluginkit -r: \(removed.text)")
+			report.append(trash(configDirectory, "the config folder"))
+			if files.fileExists(atPath: daemonBinaryPath) {
+				// One administrator prompt, shown by macOS; the app never sees the password.
+				let script = "do shell script \"/bin/rm -f \(daemonBinaryPath)\" with administrator privileges "
+					+ "with prompt \"Emigre needs an administrator to remove \(daemonBinaryPath).\""
+				let result = await ProcessRunner.run("/usr/bin/osascript", ["-e", script], timeout: 300)
+				report.append(result.ok ? "Removed \(daemonBinaryPath)"
+					: "SKIPPED: \(daemonBinaryPath) was not removed (\(result.text)). Remove it with: sudo rm \(daemonBinaryPath)")
+			}
+			report.append(trash(Bundle.main.bundlePath, "Emigre.app"))
+			let failed = report.contains { $0.hasPrefix("FAILED") || $0.hasPrefix("SKIPPED") }
+			return (!failed, failed ? "Uninstall finished with problems." : "Emigre was uninstalled.")
+		}
+		return report
+	}
+
+	private func trash(_ path: String, _ name: String) -> String {
+		guard FileManager.default.fileExists(atPath: path) else { return "Nothing to remove for \(name)" }
+		do {
+			try FileManager.default.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: nil)
+			return "Moved \(name) to the Trash (\(path))"
+		} catch {
+			return "FAILED: move \(name) to the Trash: \(error.localizedDescription)"
+		}
+	}
+}

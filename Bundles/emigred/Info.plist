@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Embedded in the emigred binary (Package.swift, -sectcreate), so privacy
+	prompts have a name and a reason. Not the app's plist: that one is in
+	Bundles/EmigreApp, because this disk ignores case (Emigre == emigred). -->
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>com.donveca.Emigre.daemon</string>
+	<key>CFBundleName</key>
+	<string>emigred</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.2.0</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Emigre asks Finder which folder its front window shows.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Emigre creates the files you choose from the Finder menu.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Emigre creates the files you choose from the Finder menu.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Emigre creates the files you choose from the Finder menu.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Emigre creates the files you choose from the Finder menu.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>Emigre creates the files you choose from the Finder menu.</string>
+</dict>
+</plist>

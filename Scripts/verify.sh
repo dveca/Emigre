@@ -3,8 +3,8 @@
 #	1. Release build of every product.
 #	2. ASCII only, and no line indented with spaces, in every source, script,
 #		plist and Markdown file.
-#	3. DVDaemon.app uses only the DV control wrappers (help + caption required).
-#	4. The built dvdaemon accepts the live config.
+#	3. Emigre.app uses only the DV control wrappers (help + caption required).
+#	4. The built emigred accepts the live config.
 #	5. Unit tests, if Xcode is installed (default config, round trips, defaults).
 set -uo pipefail
 
@@ -49,7 +49,7 @@ fi
 
 echo "== Controls use the DV wrappers"
 bad=$(grep -nE '(^|[^A-Za-z.])(Toggle|Button|Stepper|TextField|Picker|ColorPicker|Slider|Menu|SecureField)[[:space:]]*[({]' \
-	-r Sources/DVDaemonApp --include '*.swift' \
+	-r Sources/EmigreApp --include '*.swift' \
 	| grep -v 'Views/Components.swift' | grep -v 'Views/ShortcutRecorder.swift')
 if [ -n "$bad" ]; then
 	echo "$bad" >&2
@@ -59,10 +59,10 @@ else
 fi
 
 echo "== Config compatibility"
-# The default file is checked by the tests (dvdaemon ignores $HOME, so it
+# The default file is checked by the tests (emigred ignores $HOME, so it
 # cannot be pointed at a temporary folder here).
-if [ -f "$HOME/.config/dvdaemon/config.json" ]; then
-	if "$BIN_DIR/dvdaemon" --check-config; then
+if [ -f "$HOME/.config/emigre/config.json" ]; then
+	if "$BIN_DIR/emigred" --check-config; then
 		echo "ok: live config"
 	else
 		fail "the live config is rejected"

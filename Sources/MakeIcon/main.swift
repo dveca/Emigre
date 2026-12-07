@@ -1,6 +1,6 @@
 import AppKit
 
-// Draws the DVDaemon app icon as vector paths and writes the PNG sizes of an
+// Draws the Emigre app icon as vector paths and writes the PNG sizes of an
 // .iconset folder. install.sh turns that folder into AppIcon.icns with iconutil.
 //	MakeIcon <output.iconset>
 
