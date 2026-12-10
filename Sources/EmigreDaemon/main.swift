@@ -55,7 +55,9 @@ verbose = option == "--verbose"
 // Register new handlers here.
 let finderActions = FinderActions()
 let hotkeyHandler = HotkeyHandler(finder: finderActions)
-let router = EventRouter(handlers: [hotkeyHandler, ZoomHandler()])
+// FolderSnap receives its config through router.apply like the other handlers.
+let folderSnap = FolderSnapController()
+let router = EventRouter(handlers: [hotkeyHandler, ZoomHandler(), folderSnap])
 let startedAt = Date()
 
 // Load before the permission check so the file exists even on a failed first run.

@@ -5,7 +5,7 @@ import EmigreShared
 import SwiftUI
 
 enum Pane: String, CaseIterable, Identifiable {
-	case status, zoom, hotkeys, finder, appearance, diagnostics
+	case status, zoom, hotkeys, finder, folderSnap, appearance, diagnostics
 
 	var id: String { rawValue }
 
@@ -16,6 +16,7 @@ enum Pane: String, CaseIterable, Identifiable {
 		case .zoom: return "Scroll Zoom"
 		case .hotkeys: return "Hotkeys"
 		case .finder: return "Finder Menu"
+		case .folderSnap: return "FolderSnap"
 		case .appearance: return "Appearance"
 		case .diagnostics: return "Diagnostics"
 		}
@@ -28,6 +29,7 @@ enum Pane: String, CaseIterable, Identifiable {
 		case .zoom: return "plus.magnifyingglass"
 		case .hotkeys: return "command.square"
 		case .finder: return "contextualmenu.and.cursorarrow"
+		case .folderSnap: return "folder.badge.gearshape"
 		case .appearance: return "paintpalette"
 		case .diagnostics: return "stethoscope"
 		}
@@ -40,6 +42,7 @@ enum Pane: String, CaseIterable, Identifiable {
 		case .zoom: return "Control + scroll"
 		case .hotkeys: return "Global shortcuts"
 		case .finder: return "Right-click items"
+		case .folderSnap: return "Open and Save dialogs"
 		case .appearance: return "Theme and colors"
 		case .diagnostics: return "Logs and config file"
 		}
@@ -52,6 +55,7 @@ enum Pane: String, CaseIterable, Identifiable {
 		case .zoom: return "Settings for zooming with Control + scroll wheel or trackpad."
 		case .hotkeys: return "Built-in and custom global keyboard shortcuts."
 		case .finder: return "What appears when you right-click empty space in a Finder window."
+		case .folderSnap: return "Click any open Finder window (or pick from the floating menu) to point an active Open or Save dialog straight to that folder."
 		case .appearance: return "The color theme of this window, saved in config.json."
 		case .diagnostics: return "Open the logs and the config file, and validate the config."
 		}
@@ -69,6 +73,7 @@ enum Pane: String, CaseIterable, Identifiable {
 		case .zoom: return ["zoom", "enabled"]
 		case .hotkeys: return ["hotkeys", "enabled"]
 		case .finder: return ["finder", "enabled"]
+		case .folderSnap: return ["folderSnap", "enabled"]
 		case .status, .appearance, .diagnostics: return nil
 		}
 	}
@@ -79,6 +84,7 @@ enum Pane: String, CaseIterable, Identifiable {
 		case .zoom: return "Control + Scroll Zoom"
 		case .hotkeys: return "Hotkeys"
 		case .finder: return "Finder Context Menu"
+		case .folderSnap: return "Enable FolderSnap for Open/Save dialogs"
 		default: return ""
 		}
 	}
@@ -89,6 +95,7 @@ enum Pane: String, CaseIterable, Identifiable {
 		case .zoom: return "When on, holding Control while scrolling sends Cmd+Plus or Cmd+Minus to the front app, so it zooms. When off, Control + scroll reaches apps unchanged. Written as zoom.enabled."
 		case .hotkeys: return "Turns every hotkey below on or off at once; each keeps its own setting. When off, all their keys reach apps normally. Written as hotkeys.enabled."
 		case .finder: return "Turns all Emigre items in the Finder menu on or off. The menu appears when you right-click empty space in a Finder window. Written as finder.enabled."
+		case .folderSnap: return "Turns FolderSnap on or off. When on, an Open or Save dialog can be pointed at the folder of any open Finder window. Written as folderSnap.enabled."
 		default: return ""
 		}
 	}
@@ -99,6 +106,7 @@ enum Pane: String, CaseIterable, Identifiable {
 		case .zoom: return "Zoom the front app with Control + scroll"
 		case .hotkeys: return "All built-in and custom hotkeys"
 		case .finder: return "Every item below; applies on the next right-click"
+		case .folderSnap: return "Both options below"
 		default: return ""
 		}
 	}
@@ -165,6 +173,7 @@ struct RootView: View {
 		case .zoom: ZoomView()
 		case .hotkeys: HotkeysView()
 		case .finder: FinderMenuView()
+		case .folderSnap: FolderSnapView()
 		case .appearance: AppearanceView()
 		case .diagnostics: DiagnosticsView()
 		}
