@@ -43,9 +43,12 @@ private let userFile = """
 """
 
 /// Checks that adding a theme to a file keeps the file valid and warning-free.
-/// - Parameter text: A config file text.
+/// - Parameters:
+///   - text: A config file text.
+///   - checkLayout: true to also check where the new keys land. Only the fixture
+///     has a known layout; a live file may keep openHere on one line.
 /// - Throws: If parsing or validation fails.
-private func checkAddsThemeCleanly(_ text: String) throws {
+private func checkAddsThemeCleanly(_ text: String, checkLayout: Bool = true) throws {
 	var root = try JSONNode.parse(Data(text.utf8))
 	let before = try parseConfig(Data(text.utf8)).config
 	root[["theme"]] = ThemeConfig.node(selecting: "One Dark", in: root[["theme"]])
@@ -65,6 +68,7 @@ private func checkAddsThemeCleanly(_ text: String) throws {
 	#expect(after.theme.preset == "One Dark")
 	#expect(after.theme.tokens == ThemeConfig.presetTokens("One Dark"))
 	// The new keys land inside the existing objects, in the file's own layout.
+	guard checkLayout else { return }
 	#expect(output.contains("\t\t\t\"showOnDesktop\": true\n"))
 	#expect(output.contains("\t\"theme\": {\n\t\t\"preset\": \"One Dark\",\n"))
 }
@@ -74,7 +78,7 @@ private func checkAddsThemeCleanly(_ text: String) throws {
 	try checkAddsThemeCleanly(userFile)
 	let path = realHomeDirectory() + "/.config/emigre/config.json"
 	if let data = FileManager.default.contents(atPath: path) {
-		try checkAddsThemeCleanly(String(decoding: data, as: UTF8.self))
+		try checkAddsThemeCleanly(String(decoding: data, as: UTF8.self), checkLayout: false)
 	}
 }
 

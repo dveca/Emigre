@@ -113,14 +113,31 @@ final class FolderSnapController: EventHandler {
 		if dialog.frame.contains(point) || hud.globalFrame?.contains(point) == true {
 			return false
 		}
-		guard let target = finderWindow(at: point) else { return false }
+		guard let target = finderWindow(at: point) else {
+			if verbose {
+				log("folderSnap: click at \(Int(point.x)),\(Int(point.y)) missed (no Finder folder window on top; \(finderWindows.count) cached)")
+			}
+			return false
+		}
 		var isDirectory: ObjCBool = false
 		guard FileManager.default.fileExists(atPath: target.path, isDirectory: &isDirectory),
-			isDirectory.boolValue else { return false }
+			isDirectory.boolValue else {
+			log("folderSnap: click hit \"\(target.name)\" but \(target.path) is not a folder")
+			return false
+		}
+		log("folderSnap: click hit Finder window \"\(target.name)\" -> \(target.path)")
 		swallowNextMouseUp = true
 		// Never navigate inside the tap callback: it would hold up all input.
 		DispatchQueue.main.async { [weak self] in self?.snap(to: target.path) }
 		return true
+	}
+
+	/// - Parameters:
+	///   - a: A frame.
+	///   - b: Another frame.
+	/// - Returns: The sum of the corner offsets, a rough measure of how alike they are.
+	private static func distance(_ a: CGRect, _ b: CGRect) -> CGFloat {
+		abs(a.minX - b.minX) + abs(a.minY - b.minY) + abs(a.maxX - b.maxX) + abs(a.maxY - b.maxY)
 	}
 
 	/// Finds the Finder window under a point, if it is the topmost window there.
@@ -138,7 +155,15 @@ final class FolderSnapController: EventHandler {
 			guard let pid = info[kCGWindowOwnerPID as String] as? pid_t,
 				NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == Self.finderBundleID else { return nil }
 			// Finder reports front to back, so the first match is the visible one.
-			return finderWindows.first { !$0.path.isEmpty && $0.bounds.insetBy(dx: -2, dy: -2).contains(point) }
+			if let hit = finderWindows.first(where: { !$0.path.isEmpty && $0.bounds.insetBy(dx: -2, dy: -2).contains(point) }) {
+				return hit
+			}
+			// AppleScript bounds can differ from the window server's (title bar,
+			// toolbar, a window still moving), so fall back to the cached window
+			// whose bounds are closest to the clicked window's.
+			return finderWindows.filter { !$0.path.isEmpty }
+				.min { Self.distance($0.bounds, bounds) < Self.distance($1.bounds, bounds) }
+				.flatMap { Self.distance($0.bounds, bounds) < 80 ? $0 : nil }
 		}
 		return nil
 	}
@@ -156,7 +181,12 @@ final class FolderSnapController: EventHandler {
 			setDialog(nil)
 			return
 		}
-		setDialog(Self.findFileDialog(pid: app.processIdentifier))
+		let pid = app.processIdentifier
+		// The Accessibility tree first: it gives the exact sheet frame. Sandboxed
+		// apps (CotEditor, most App Store apps) show a panel drawn by the
+		// openAndSavePanelService process, whose tree may not be reachable from
+		// the host, so the service's on-screen windows are the fallback.
+		setDialog(Self.findFileDialog(pid: pid) ?? Self.findServicePanel(hostPID: pid))
 		if dialog != nil && Date().timeIntervalSince(lastFinderRefresh) > 2 {
 			refreshFinderWindows()
 		}
@@ -166,6 +196,10 @@ final class FolderSnapController: EventHandler {
 	/// - Parameter new: The dialog now in front, or nil if there is none.
 	private func setDialog(_ new: FileDialogInfo?) {
 		let appeared = dialog == nil && new != nil
+		if new != dialog && (new == nil) != (dialog == nil) {
+			log(new.map { "folderSnap: dialog detected (pid \($0.pid), frame \(Self.describe($0.frame)))" }
+				?? "folderSnap: dialog closed or no longer in front")
+		}
 		dialog = new
 		if appeared {
 			// Fresh Finder state for each dialog, so the HUD is right at once.
@@ -191,7 +225,11 @@ final class FolderSnapController: EventHandler {
 				return FileDialogInfo(pid: pid, frame: frame)
 			}
 			// Sheets are children of the window they are attached to.
-			for child in elements(window, kAXChildrenAttribute) where string(child, kAXRoleAttribute) == "AXSheet" {
+			// Sheets are listed under AXSheets on current macOS and under AXChildren
+			// on older releases; both are read.
+			let sheets = elements(window, "AXSheets")
+				+ elements(window, kAXChildrenAttribute).filter { string($0, kAXRoleAttribute) == "AXSheet" }
+			for child in sheets {
 				if isFileDialog(child), let frame = frame(of: child) {
 					return FileDialogInfo(pid: pid, frame: frame)
 				}
@@ -203,31 +241,48 @@ final class FolderSnapController: EventHandler {
 	/// Tells an NSOpenPanel or NSSavePanel from other windows.
 	///
 	/// AppKit marks its panels with the identifiers "open-panel" and
-	/// "save-panel". Other toolkits do not, so a sheet or dialog that holds a
-	/// file browser (outline, column browser) is accepted as well; a plain
-	/// window with an outline (an IDE, Mail) is not, because it is neither.
+	/// "save-panel", but a panel hosted by the out-of-process panel service
+	/// often shows only a remote view in the host's tree, and a collapsed Save
+	/// sheet has no file list at all. So a sheet or dialog is accepted when any
+	/// of these is found in it: a panel identifier, the Save As name field,
+	/// a file list (outline or column browser), or a default button titled like
+	/// an Open or Save button. A plain window is never accepted on a file list
+	/// alone, so an IDE or Mail window is not mistaken for a dialog.
 	/// - Parameter element: A window or sheet.
 	/// - Returns: true if it looks like an Open or Save dialog.
 	private static func isFileDialog(_ element: AXUIElement) -> Bool {
 		let identifier = string(element, kAXIdentifierAttribute) ?? ""
-		if identifier == "open-panel" || identifier == "save-panel" {
+		if panelIdentifiers.contains(identifier) {
 			return true
 		}
 		let role = string(element, kAXRoleAttribute)
 		let subrole = string(element, kAXSubroleAttribute)
 		guard role == "AXSheet" || subrole == "AXDialog" else { return false }
-		var budget = 400
-		return containsFileBrowser(element, depth: 0, budget: &budget)
+		if let button = attributeElement(element, kAXDefaultButtonAttribute),
+			let title = string(button, kAXTitleAttribute)?.lowercased(),
+			dialogButtonTitles.contains(where: { title.hasPrefix($0) }) {
+			return true
+		}
+		var budget = 1500
+		return containsFileDialogMarker(element, depth: 0, budget: &budget)
 	}
 
-	/// Searches a subtree for the list views a file dialog uses.
+	/// Identifiers AppKit gives its panels and their key controls.
+	private static let panelIdentifiers: Set<String> = ["open-panel", "save-panel", "saveAsNameTextField"]
+
+	/// Default button titles of Open and Save panels (English; the other
+	/// markers cover other languages).
+	private static let dialogButtonTitles = ["open", "save", "choose", "export", "import", "select"]
+
+	/// Searches a subtree for the controls a file dialog uses. The panel's
+	/// tree is deep (split groups, scroll areas), so the limits are generous.
 	/// - Parameters:
 	///   - element: Where to start.
-	///   - depth: The current depth; the search stops at 8 levels.
+	///   - depth: The current depth; the search stops at 14 levels.
 	///   - budget: How many more elements may be read; keeps a huge window cheap.
-	/// - Returns: true if an AXOutline or AXBrowser was found.
-	private static func containsFileBrowser(_ element: AXUIElement, depth: Int, budget: inout Int) -> Bool {
-		guard depth < 8, budget > 0 else { return false }
+	/// - Returns: true if a panel identifier, outline or column browser was found.
+	private static func containsFileDialogMarker(_ element: AXUIElement, depth: Int, budget: inout Int) -> Bool {
+		guard depth < 14, budget > 0 else { return false }
 		for child in elements(element, kAXChildrenAttribute) {
 			budget -= 1
 			if budget <= 0 { return false }
@@ -235,11 +290,66 @@ final class FolderSnapController: EventHandler {
 			if role == "AXOutline" || role == "AXBrowser" {
 				return true
 			}
-			if containsFileBrowser(child, depth: depth + 1, budget: &budget) {
+			if let identifier = string(child, kAXIdentifierAttribute), panelIdentifiers.contains(identifier) {
+				return true
+			}
+			if containsFileDialogMarker(child, depth: depth + 1, budget: &budget) {
 				return true
 			}
 		}
 		return false
+	}
+
+	/// Finds an on-screen window of the out-of-process Open/Save panel service
+	/// that sits over one of the front app's windows.
+	///
+	/// Uses CGWindowList, which needs no extra permission for owner and bounds,
+	/// and is in the same top-left coordinate space as clicks.
+	/// - Parameter hostPID: The front app.
+	/// - Returns: The panel and its frame, or nil if no service window is showing.
+	private static func findServicePanel(hostPID: pid_t) -> FileDialogInfo? {
+		guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+			kCGNullWindowID) as? [[String: Any]] else { return nil }
+		var hostFrames: [CGRect] = []
+		var serviceFrames: [CGRect] = []
+		for info in list {
+			guard let pid = info[kCGWindowOwnerPID as String] as? pid_t,
+				let boundsInfo = info[kCGWindowBounds as String] as? NSDictionary,
+				let bounds = CGRect(dictionaryRepresentation: boundsInfo),
+				bounds.width > 100, bounds.height > 100 else { continue }
+			if pid == hostPID && (info[kCGWindowLayer as String] as? Int) == 0 {
+				hostFrames.append(bounds)
+			} else if NSRunningApplication(processIdentifier: pid)?.bundleIdentifier?
+				.hasPrefix(panelServiceBundleID) == true {
+				serviceFrames.append(bounds)
+			}
+		}
+		// Each host app gets its own service process; the one whose window sits
+		// on the host's window belongs to the front app.
+		guard let frame = serviceFrames.first(where: { panel in hostFrames.contains { $0.intersects(panel) } }) else {
+			return nil
+		}
+		return FileDialogInfo(pid: hostPID, frame: frame)
+	}
+
+	/// The bundle identifier of AppKit's out-of-process panel service.
+	private static let panelServiceBundleID = "com.apple.appkit.xpc.openAndSavePanelService"
+
+	/// - Parameters:
+	///   - element: Any element.
+	///   - attribute: An attribute holding one element.
+	/// - Returns: The element, or nil.
+	private static func attributeElement(_ element: AXUIElement, _ attribute: String) -> AXUIElement? {
+		var value: CFTypeRef?
+		guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success,
+			let found = value, CFGetTypeID(found) == AXUIElementGetTypeID() else { return nil }
+		return (found as! AXUIElement)
+	}
+
+	/// - Parameter rect: A frame.
+	/// - Returns: The frame as "x,y wxh" for the log.
+	private static func describe(_ rect: CGRect) -> String {
+		"\(Int(rect.minX)),\(Int(rect.minY)) \(Int(rect.width))x\(Int(rect.height))"
 	}
 
 	/// - Parameters:
@@ -296,6 +406,9 @@ final class FolderSnapController: EventHandler {
 			DispatchQueue.main.async {
 				self.refreshingFinder = false
 				guard let windows = windows else { return }
+				if windows.count != self.finderWindows.count {
+					log("folderSnap: \(windows.count) Finder window(s), \(windows.filter { !$0.path.isEmpty }.count) with a folder")
+				}
 				self.finderWindows = windows
 				if let dialog = self.dialog, self.config.showFloatingHud {
 					self.hud.show(beside: dialog.frame, finderWindows: windows)
@@ -353,9 +466,7 @@ final class FolderSnapController: EventHandler {
 	/// - Parameter path: The folder to show.
 	func snap(to path: String) {
 		guard dialog != nil else { return }
-		if verbose {
-			log("folderSnap: \(path)")
-		}
+		log("folderSnap: Cmd+Shift+G -> \(path)")
 		postKey(CGKeyCode(kVK_ANSI_G), flags: [.maskCommand, .maskShift])
 		// The sheet needs a moment to appear and focus its text field.
 		DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
@@ -378,9 +489,12 @@ final class FolderSnapController: EventHandler {
 			let role = Self.string(field, kAXRoleAttribute)
 			if role == "AXTextField" || role == "AXComboBox",
 				AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, path as CFString) == .success {
+				log("folderSnap: path set in the Go to Folder field")
 				return
 			}
 		}
+		// The field may not take a value from outside (a remote panel), so type it.
+		log("folderSnap: typing the path into the Go to Folder field")
 		postKey(CGKeyCode(kVK_ANSI_A), flags: .maskCommand)
 		typeText(path)
 	}
@@ -459,6 +573,7 @@ final class FolderSnapHUD {
 			// accessory policy allows that and still keeps it out of the Dock.
 			NSApp.setActivationPolicy(.accessory)
 			panel.orderFrontRegardless()
+			log("folderSnap: HUD shown")
 		}
 	}
 
@@ -466,6 +581,7 @@ final class FolderSnapHUD {
 	func hide() {
 		guard let panel = panel, panel.isVisible else { return }
 		panel.orderOut(nil)
+		log("folderSnap: HUD hidden")
 		if !NSApp.windows.contains(where: { $0.isVisible }) {
 			NSApp.setActivationPolicy(.prohibited)
 		}
