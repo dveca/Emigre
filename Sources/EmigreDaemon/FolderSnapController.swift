@@ -42,6 +42,8 @@ final class FolderSnapController: EventHandler {
 	private var finderWindows: [FinderWindowInfo] = []
 	private var lastFinderRefresh = Date.distantPast
 	private var refreshingFinder = false
+	// Set when a dialog appears, so the next Finder list is logged even if unchanged.
+	private var dialogJustAppeared = false
 	// The mouse-up that belongs to a swallowed mouse-down is swallowed too, or
 	// Finder would receive an unpaired click.
 	private var swallowNextMouseUp = false
@@ -49,20 +51,25 @@ final class FolderSnapController: EventHandler {
 	private lazy var hud = FolderSnapHUD { [weak self] path in self?.snap(to: path) }
 
 	private static let finderBundleID = "com.apple.finder"
-	// Lists visible Finder windows front to back. "target as alias" fails for
-	// views that are not folders (Recents, AirDrop), which then report "".
+	// Lists visible Finder windows front to back. Windows are addressed by
+	// index: in "repeat with w in every Finder window", w is the reference
+	// "item N of every Finder window", and Finder resolves "item" to a file
+	// inside the window, so every property read failed (and the try hid it).
+	// "target as alias" fails for views that are not folders (Recents,
+	// AirDrop), which then report "".
 	private static let finderScript = """
 	tell application "Finder"
 		set out to ""
-		repeat with w in (every Finder window)
+		repeat with i from 1 to (count Finder windows)
 			try
+				set w to Finder window i
 				if not (collapsed of w) then
 					set p to ""
 					try
-						set p to POSIX path of (target of w as alias)
+						set p to POSIX path of ((target of w) as alias)
 					end try
 					set b to bounds of w
-					set out to out & (name of w) & tab & p & tab & (item 1 of b) & tab & (item 2 of b) & tab & (item 3 of b) & tab & (item 4 of b) & linefeed
+					set out to out & (name of w) & tab & p & tab & ((item 1 of b) as text) & tab & ((item 2 of b) as text) & tab & ((item 3 of b) as text) & tab & ((item 4 of b) as text) & linefeed
 				end if
 			end try
 		end repeat
@@ -114,9 +121,8 @@ final class FolderSnapController: EventHandler {
 			return false
 		}
 		guard let target = finderWindow(at: point) else {
-			if verbose {
-				log("folderSnap: click at \(Int(point.x)),\(Int(point.y)) missed (no Finder folder window on top; \(finderWindows.count) cached)")
-			}
+			// Rare (only while a dialog is open), so always logged.
+			log("folderSnap: click at \(Int(point.x)),\(Int(point.y)) missed (no Finder folder window on top; \(finderWindows.count) cached)")
 			return false
 		}
 		var isDirectory: ObjCBool = false
@@ -204,6 +210,7 @@ final class FolderSnapController: EventHandler {
 		if appeared {
 			// Fresh Finder state for each dialog, so the HUD is right at once.
 			lastFinderRefresh = .distantPast
+			dialogJustAppeared = true
 			refreshFinderWindows()
 		}
 		if let new = new, config.showFloatingHud {
@@ -406,7 +413,10 @@ final class FolderSnapController: EventHandler {
 			DispatchQueue.main.async {
 				self.refreshingFinder = false
 				guard let windows = windows else { return }
-				if windows.count != self.finderWindows.count {
+				// Logged on every change and on the first read for each dialog, so
+				// an empty list is visible in the log too.
+				if windows != self.finderWindows || self.dialogJustAppeared {
+					self.dialogJustAppeared = false
 					log("folderSnap: \(windows.count) Finder window(s), \(windows.filter { !$0.path.isEmpty }.count) with a folder")
 				}
 				self.finderWindows = windows
