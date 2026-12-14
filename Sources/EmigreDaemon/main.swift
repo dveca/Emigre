@@ -115,7 +115,16 @@ func currentStatus() -> DaemonStatus {
 }
 let control = interactive ? nil : ControlListener(status: currentStatus, hotkeys: hotkeyHandler)
 control?.start()
-let wakeMonitor = WakeMonitor { router.verifyTap($0) }
+let wakeMonitor = WakeMonitor(
+	sleeping: {
+		WakeGuard.sleeping()
+		router.resetHandlers()
+	},
+	waking: {
+		WakeGuard.woke()
+		router.resetHandlers()
+	},
+	check: { router.verifyTap($0) })
 
 // Needs no permission, so it runs even while the event tap cannot.
 displayWatcher.start()

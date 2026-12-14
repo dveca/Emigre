@@ -174,6 +174,7 @@ final class FinderActions {
 		guard AXIsProcessTrusted() else { throw FileError("Device Control and Data Access permission is missing") }
 		guard let finder = NSRunningApplication.runningApplications(withBundleIdentifier: finderBundleID).first
 		else { throw FileError("Finder is not running") }
+		if WakeGuard.suppresses("a Finder keystroke") { return }
 		let source = CGEventSource(stateID: .privateState)
 		for down in [true, false] {
 			let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down)

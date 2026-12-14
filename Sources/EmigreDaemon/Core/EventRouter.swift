@@ -66,7 +66,8 @@ final class EventRouter {
 	/// - Returns: `true` on success.
 	private func createTap() -> Bool {
 		var mask = CGEventMask(0)
-		for type in handlers.flatMap({ $0.eventTypes }) {
+		// Key events are needed by the wake guard, whatever the handlers want.
+		for type in [.keyDown, .keyUp] + handlers.flatMap({ $0.eventTypes }) {
 			mask |= CGEventMask(1) << type.rawValue
 		}
 		// A C callback cannot capture context, so self travels in userInfo.
@@ -168,6 +169,10 @@ final class EventRouter {
 			}
 			noteRecovery("re-enabled", type == .tapDisabledByTimeout ? "timeout" : "user input")
 			return pass
+		}
+		// A key whose release was lost in a sleep or wake must not repeat.
+		if (type == .keyDown || type == .keyUp) && WakeGuard.filter(type: type, event: event) {
+			return nil
 		}
 		for handler in handlers where handler.eventTypes.contains(type) {
 			if handler.handle(type: type, event: event) {

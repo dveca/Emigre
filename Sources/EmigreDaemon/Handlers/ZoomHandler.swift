@@ -156,6 +156,11 @@ final class ZoomHandler: EventHandler {
 			return true
 		}
 
+		if WakeGuard.suppresses("a zoom keystroke") {
+			accumulator = 0
+			return true
+		}
+
 		trace("\(zoomIn ? "zoom in" : "zoom out") x\(count)")
 		for _ in 0..<count {
 			postZoomKey(zoomIn ? keyEqual : keyMinus)

@@ -75,6 +75,14 @@ when EmigreDaemon restarts.
 Detection uses the private `SLSDetectDisplays` call. It cannot reset a USB port or a
 dock, so a monitor that only returns after replugging may still need it.
 
+## Waking from sleep
+
+On sleep and wake EmigreDaemon drops partial scroll and click state. A key release can be
+lost while the keyboard comes back, so key repeats are dropped until you press a key more
+than 1.5 s after the wake (or release the repeating key); the first one dropped also gets
+a synthetic key release. During those 1.5 s EmigreDaemon posts no other keys. Single key
+presses always pass. The log says `wake guard: suppressed ...` when this happens.
+
 ## Config
 
 `~/.config/emigre/config.json`, reloaded within a second of a save. Invalid files are

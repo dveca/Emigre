@@ -1,5 +1,6 @@
 // Role: Re-arms the event tap after sleep, screen wake or a login session switch,
-//	when macOS may have silently disabled it.
+//	when macOS may have silently disabled it, and tells the daemon about sleep
+//	and wake so it can drop input state.
 
 import AppKit
 
@@ -8,12 +9,19 @@ import AppKit
 /// because the window server can be late after a wake.
 final class WakeMonitor {
 	private let check: (String) -> Void
+	private let sleeping: () -> Void
+	private let waking: () -> Void
 	private var observers: [NSObjectProtocol] = []
 
 	/// Creates the monitor.
 	///
-	/// - Parameter check: Called with the reason after each wake; verifies the tap.
-	init(check: @escaping (String) -> Void) {
+	/// - Parameters:
+	///   - sleeping: Called as the Mac or its screens go to sleep.
+	///   - waking: Called at once when they wake.
+	///   - check: Called with the reason after each wake; verifies the tap.
+	init(sleeping: @escaping () -> Void, waking: @escaping () -> Void, check: @escaping (String) -> Void) {
+		self.sleeping = sleeping
+		self.waking = waking
 		self.check = check
 	}
 
@@ -25,6 +33,16 @@ final class WakeMonitor {
 			(NSWorkspace.screensDidWakeNotification, "screens wake"),
 			(NSWorkspace.sessionDidBecomeActiveNotification, "session active")
 		]
+		for name in [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification] {
+			observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+				self?.sleeping()
+			})
+		}
+		for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification] {
+			observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+				self?.waking()
+			})
+		}
 		for (name, reason) in events {
 			observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
 				self?.woke(reason)

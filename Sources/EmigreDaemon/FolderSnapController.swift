@@ -132,6 +132,10 @@ final class FolderSnapController: EventHandler {
 			return false
 		}
 		log("folderSnap: click hit Finder window \"\(target.name)\" -> \(target.path)")
+		// Leave the click alone rather than swallow it and then type nothing.
+		if WakeGuard.suppresses("a dialog snap") {
+			return false
+		}
 		swallowNextMouseUp = true
 		// Never navigate inside the tap callback: it would hold up all input.
 		DispatchQueue.main.async { [weak self] in self?.snap(to: target.path) }
@@ -746,6 +750,7 @@ final class FolderSnapController: EventHandler {
 	///   - key: The virtual key code.
 	///   - flags: The modifiers; assigned, not added, so held keys do not leak in.
 	private func postKey(_ key: CGKeyCode, flags: CGEventFlags) {
+		if WakeGuard.suppresses("a dialog keystroke") { return }
 		let source = CGEventSource(stateID: .privateState)
 		for down in [true, false] {
 			guard let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down) else { continue }
@@ -757,6 +762,7 @@ final class FolderSnapController: EventHandler {
 	/// Types text as Unicode key events, independent of the keyboard layout.
 	/// - Parameter text: The text to type.
 	private func typeText(_ text: String) {
+		if WakeGuard.suppresses("dialog typing") { return }
 		let source = CGEventSource(stateID: .privateState)
 		let units = Array(text.utf16)
 		// Key events carry at most 20 UTF-16 units each.
