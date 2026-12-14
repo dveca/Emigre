@@ -56,13 +56,24 @@ The agent restarts after a failure, not after a clean exit.
 - **Appearance**: the color theme (see "Theme").
 - **Diagnostics**: open the logs and the config, run `EmigreDaemon --check-config`.
 
-Cmd+1 to Cmd+6 switch panes. Edits are saved with File > Save (Cmd+S) or dropped with
+Cmd+1 to Cmd+8 switch panes. Edits are saved with File > Save (Cmd+S) or dropped with
 Revert; File > Reload from Disk (Cmd+R) reads the file again (it asks first if you have
 unsaved changes). Saving changes only the keys
 you edited: key order, unknown keys and the layout of the file are kept. The app checks
 the file with EmigreDaemon's own parser first, refuses duplicate shortcuts, and then shows
 whether EmigreDaemon applied it. If another program changed the file meanwhile, it asks
 which version to keep.
+
+## Displays after wake
+
+With `displays.redetectAfterWake` on (default; the **Displays** pane in Emigre.app),
+EmigreDaemon remembers the connected displays. If one is missing after a wake, it asks
+macOS to detect displays every 5 seconds for up to 30 seconds, then restores the
+arrangement, resolution and refresh rate. Rotation is left to macOS. The memory is lost
+when EmigreDaemon restarts.
+
+Detection uses the private `SLSDetectDisplays` call. It cannot reset a USB port or a
+dock, so a monitor that only returns after replugging may still need it.
 
 ## Config
 

@@ -5,7 +5,7 @@ import EmigreShared
 import SwiftUI
 
 enum Pane: String, CaseIterable, Identifiable {
-	case status, zoom, hotkeys, finder, folderSnap, appearance, diagnostics
+	case status, zoom, hotkeys, finder, folderSnap, displays, appearance, diagnostics
 
 	var id: String { rawValue }
 
@@ -17,6 +17,7 @@ enum Pane: String, CaseIterable, Identifiable {
 		case .hotkeys: return "Hotkeys"
 		case .finder: return "Finder Menu"
 		case .folderSnap: return "FolderSnap"
+		case .displays: return "Displays"
 		case .appearance: return "Appearance"
 		case .diagnostics: return "Diagnostics"
 		}
@@ -30,6 +31,7 @@ enum Pane: String, CaseIterable, Identifiable {
 		case .hotkeys: return "command.square"
 		case .finder: return "contextualmenu.and.cursorarrow"
 		case .folderSnap: return "folder.badge.gearshape"
+		case .displays: return "display.2"
 		case .appearance: return "paintpalette"
 		case .diagnostics: return "stethoscope"
 		}
@@ -43,6 +45,7 @@ enum Pane: String, CaseIterable, Identifiable {
 		case .hotkeys: return "Global shortcuts"
 		case .finder: return "Right-click items"
 		case .folderSnap: return "Open and Save dialogs"
+		case .displays: return "After sleep and wake"
 		case .appearance: return "Theme and colors"
 		case .diagnostics: return "Logs and config file"
 		}
@@ -56,6 +59,7 @@ enum Pane: String, CaseIterable, Identifiable {
 		case .hotkeys: return "Built-in and custom global keyboard shortcuts."
 		case .finder: return "What appears when you right-click empty space in a Finder window."
 		case .folderSnap: return "Click any open Finder window (or pick from the floating menu) to point an active Open or Save dialog straight to that folder."
+		case .displays: return "Bring back external displays that do not return after sleep."
 		case .appearance: return "The color theme of this window, saved in config.json."
 		case .diagnostics: return "Open the logs and the config file, and validate the config."
 		}
@@ -74,6 +78,7 @@ enum Pane: String, CaseIterable, Identifiable {
 		case .hotkeys: return ["hotkeys", "enabled"]
 		case .finder: return ["finder", "enabled"]
 		case .folderSnap: return ["folderSnap", "enabled"]
+		case .displays: return ["displays", "redetectAfterWake"]
 		case .status, .appearance, .diagnostics: return nil
 		}
 	}
@@ -85,6 +90,7 @@ enum Pane: String, CaseIterable, Identifiable {
 		case .hotkeys: return "Hotkeys"
 		case .finder: return "Finder Context Menu"
 		case .folderSnap: return "Enable FolderSnap for Open/Save dialogs"
+		case .displays: return "Re-detect displays after wake"
 		default: return ""
 		}
 	}
@@ -96,6 +102,7 @@ enum Pane: String, CaseIterable, Identifiable {
 		case .hotkeys: return "Turns every hotkey below on or off at once; each keeps its own setting. When off, all their keys reach apps normally. Written as hotkeys.enabled."
 		case .finder: return "Turns all Emigre items in the Finder menu on or off. The menu appears when you right-click empty space in a Finder window. Written as finder.enabled."
 		case .folderSnap: return "Turns FolderSnap on or off. When on, an Open or Save dialog can be pointed at the folder of any open Finder window. Written as folderSnap.enabled."
+		case .displays: return "When on, a display that was connected before sleep and is missing after wake is searched for every 5 seconds for 30 seconds, and the previous arrangement is restored. Written as displays.redetectAfterWake."
 		default: return ""
 		}
 	}
@@ -107,6 +114,7 @@ enum Pane: String, CaseIterable, Identifiable {
 		case .hotkeys: return "All built-in and custom hotkeys"
 		case .finder: return "Every item below; applies on the next right-click"
 		case .folderSnap: return "Both options below"
+		case .displays: return "Retries for 30 seconds"
 		default: return ""
 		}
 	}
@@ -174,6 +182,7 @@ struct RootView: View {
 		case .hotkeys: HotkeysView()
 		case .finder: FinderMenuView()
 		case .folderSnap: FolderSnapView()
+		case .displays: DisplaysView()
 		case .appearance: AppearanceView()
 		case .diagnostics: DiagnosticsView()
 		}

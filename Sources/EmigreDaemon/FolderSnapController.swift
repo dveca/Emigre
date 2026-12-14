@@ -470,40 +470,272 @@ final class FolderSnapController: EventHandler {
 	/// Sends the front dialog to a folder through its Go to Folder sheet.
 	///
 	/// Cmd+Shift+G is the standard shortcut of every NSOpenPanel and
-	/// NSSavePanel, so this works in any app without private API. The keys go
-	/// to the annotated session tap, after Emigre's own tap, so the hotkeys
-	/// never see them, and to whatever has focus, which stays the host app.
+	/// NSSavePanel, so this works in any app without private API. The path is
+	/// written only into a Go to Folder field that is proven to have opened:
+	/// writing it into whatever field has focus once replaced the Save As file
+	/// name with the folder path when the shortcut had not taken effect.
 	/// - Parameter path: The folder to show.
 	func snap(to path: String) {
-		guard dialog != nil else { return }
-		log("folderSnap: Cmd+Shift+G -> \(path)")
-		postKey(CGKeyCode(kVK_ANSI_G), flags: [.maskCommand, .maskShift])
-		// The sheet needs a moment to appear and focus its text field.
-		DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-			self.enterPath(path)
-			DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-				self.postKey(CGKeyCode(kVK_Return), flags: [])
+		guard let dialog = dialog, !snapping else { return }
+		snapping = true
+		log("folderSnap: snapping to \(path)")
+		let host = NSRunningApplication(processIdentifier: dialog.pid)
+		// The keys go to the focused app; make sure that is the dialog's host
+		// (a click that started in another app may have moved focus).
+		if host?.isActive != true {
+			host?.activate()
+		}
+		waitUntil(timeout: 0.5, { host?.isActive == true }) { active in
+			guard active else {
+				self.finishSnap("warning: folderSnap: \(host?.localizedName ?? "the host app") did not come to the front; not snapping")
+				return
+			}
+			let nameField = Self.focusedElement()
+			let savedName = nameField.flatMap { Self.string($0, kAXValueAttribute) }
+			self.openGoToFolder(attempt: 1, pid: dialog.pid, original: nameField) { field in
+				guard let field = field else {
+					self.restoreName(nameField, savedName)
+					self.finishSnap("warning: folderSnap: the Go to Folder field did not open; the path was not typed")
+					return
+				}
+				self.enterPath(path, into: field)
+				// A short pause lets the field's autocompletion settle before Return.
+				DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+					self.postKey(CGKeyCode(kVK_Return), flags: [])
+					DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+						// Proof for the log that the file name survived the jump.
+						let nameNow = nameField.flatMap { Self.string($0, kAXValueAttribute) }
+						if let savedName = savedName, nameNow != nil, nameNow != savedName {
+							self.restoreName(nameField, savedName)
+							self.finishSnap("warning: folderSnap: file name changed from \"\(savedName)\" to \"\(nameNow ?? "")\"")
+						} else {
+							self.finishSnap("folderSnap: dialog sent to \(path)"
+								+ (savedName.map { "; file name \"\($0)\" kept" } ?? ""))
+						}
+					}
+				}
 			}
 		}
 	}
 
-	/// Puts the path into the focused Go to Folder field: sets AXValue when the
-	/// field allows it, otherwise selects all and types the path.
-	/// - Parameter path: The folder path.
-	private func enterPath(_ path: String) {
-		let system = AXUIElementCreateSystemWide()
-		var focused: CFTypeRef?
-		if AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
-			let element = focused, CFGetTypeID(element) == AXUIElementGetTypeID() {
-			let field = element as! AXUIElement
-			let role = Self.string(field, kAXRoleAttribute)
-			if role == "AXTextField" || role == "AXComboBox",
-				AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, path as CFString) == .success {
-				log("folderSnap: path set in the Go to Folder field")
+	// True while a snap is in progress, so a second click cannot interleave keys.
+	private var snapping = false
+
+	/// Ends a snap and logs its outcome.
+	/// - Parameter message: The log line.
+	private func finishSnap(_ message: String) {
+		snapping = false
+		log(message)
+	}
+
+	/// Opens the dialog's Go to Folder field and waits for it to take focus.
+	///
+	/// Attempts 1 and 2 send Cmd+Shift+G (the first can be lost while the host
+	/// is still finishing its activation). Some hosts take that shortcut for
+	/// their own menu before an out-of-process panel sees it (CotEditor's Find
+	/// Previous is Cmd+Shift+G), so attempt 3 moves focus to the dialog's file
+	/// list through Accessibility and types "/", which opens Go to Folder in
+	/// every Open/Save panel. "/" is typed only once focus has provably left
+	/// the name field, so it can never land in the file name.
+	/// - Parameters:
+	///   - attempt: 1, 2 or 3.
+	///   - pid: The dialog's host app.
+	///   - original: The element that had focus before (the Save As field).
+	///   - done: Called with the Go to Folder field, or nil if it never appeared.
+	private func openGoToFolder(attempt: Int, pid: pid_t, original: AXUIElement?,
+		done: @escaping (AXUIElement?) -> Void) {
+		if attempt <= 2 {
+			log("folderSnap: Cmd+Shift+G (attempt \(attempt))")
+			postKey(CGKeyCode(kVK_ANSI_G), flags: [.maskCommand, .maskShift])
+		} else {
+			guard let list = Self.fileList(pid: pid),
+				AXUIElementSetAttributeValue(list, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success else {
+				log("folderSnap: no file list to focus for the \"/\" fallback")
+				done(nil)
 				return
 			}
+			waitUntil(timeout: 0.4, { Self.focusLeftTextFields(original: original) }) { moved in
+				guard moved else {
+					log("folderSnap: focus stayed in a text field; not typing \"/\"")
+					done(nil)
+					return
+				}
+				log("folderSnap: typing \"/\" in the file list (attempt 3)")
+				self.typeText("/")
+				self.awaitGoToFolder(attempt: attempt, pid: pid, original: original, done: done)
+			}
+			return
 		}
-		// The field may not take a value from outside (a remote panel), so type it.
+		awaitGoToFolder(attempt: attempt, pid: pid, original: original, done: done)
+	}
+
+	/// Waits for the Go to Folder field after an attempt, then moves on to the
+	/// next attempt or gives up.
+	/// - Parameters:
+	///   - attempt: The attempt just made.
+	///   - pid: The dialog's host app.
+	///   - original: The element that had focus before the snap.
+	///   - done: Called with the field, or nil after the last attempt.
+	private func awaitGoToFolder(attempt: Int, pid: pid_t, original: AXUIElement?,
+		done: @escaping (AXUIElement?) -> Void) {
+		var found: AXUIElement?
+		waitUntil(timeout: 0.6, {
+			found = Self.goToFolderField(original: original)
+			return found != nil
+		}) { ok in
+			if ok {
+				done(found)
+				return
+			}
+			let focus = Self.focusedElement()
+			log("folderSnap: no Go to Folder field after attempt \(attempt) (focus: "
+				+ "\(focus.flatMap { Self.string($0, kAXRoleAttribute) } ?? "none") "
+				+ "\(focus.flatMap { Self.string($0, kAXIdentifierAttribute) } ?? ""))")
+			guard attempt < 3 else {
+				done(nil)
+				return
+			}
+			// A short pause before the next attempt.
+			DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+				self.openGoToFolder(attempt: attempt + 1, pid: pid, original: original, done: done)
+			}
+		}
+	}
+
+	/// - Parameter original: The element that had focus before the snap.
+	/// - Returns: true if focus is now on something that is not a text field,
+	///   so typed characters cannot reach the file name.
+	private static func focusLeftTextFields(original: AXUIElement?) -> Bool {
+		guard let focus = focusedElement() else { return false }
+		if let original = original, CFEqual(focus, original) { return false }
+		let role = string(focus, kAXRoleAttribute)
+		return role != "AXTextField" && role != "AXComboBox" && role != "AXTextArea"
+	}
+
+	/// Finds the file list (outline or column browser) of the open dialog.
+	/// - Parameter pid: The dialog's host app.
+	/// - Returns: The list, or nil (a collapsed Save sheet has none).
+	private static func fileList(pid: pid_t) -> AXUIElement? {
+		let app = AXUIElementCreateApplication(pid)
+		AXUIElementSetMessagingTimeout(app, 0.25)
+		for window in elements(app, kAXWindowsAttribute) {
+			let candidates = [window] + elements(window, "AXSheets")
+				+ elements(window, kAXChildrenAttribute).filter { string($0, kAXRoleAttribute) == "AXSheet" }
+			for candidate in candidates where isFileDialog(candidate) {
+				var budget = 1500
+				if let list = firstElement(in: candidate, roles: ["AXOutline", "AXBrowser"], depth: 0, budget: &budget) {
+					return list
+				}
+			}
+		}
+		return nil
+	}
+
+	/// Depth-first search for the first element with one of the given roles.
+	/// - Parameters:
+	///   - element: Where to start.
+	///   - roles: The roles to look for.
+	///   - depth: The current depth; the search stops at 14 levels.
+	///   - budget: How many more elements may be read.
+	/// - Returns: The element, or nil.
+	private static func firstElement(in element: AXUIElement, roles: Set<String>, depth: Int,
+		budget: inout Int) -> AXUIElement? {
+		guard depth < 14, budget > 0 else { return nil }
+		for child in elements(element, kAXChildrenAttribute) {
+			budget -= 1
+			if budget <= 0 { return nil }
+			if let role = string(child, kAXRoleAttribute), roles.contains(role) {
+				return child
+			}
+			if let found = firstElement(in: child, roles: roles, depth: depth + 1, budget: &budget) {
+				return found
+			}
+		}
+		return nil
+	}
+
+	/// Puts the file name back if anything changed it during a snap.
+	/// - Parameters:
+	///   - field: The Save As field (the element focused when the snap began).
+	///   - name: Its text then.
+	private func restoreName(_ field: AXUIElement?, _ name: String?) {
+		guard let field = field, let name = name, Self.string(field, kAXValueAttribute) != name else { return }
+		let ok = AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, name as CFString) == .success
+		log("folderSnap: file name restored to \"\(name)\"" + (ok ? "" : " FAILED"))
+	}
+
+	/// Polls a condition on the main thread every 40 ms.
+	/// - Parameters:
+	///   - timeout: Seconds to keep trying.
+	///   - condition: Checked on each tick.
+	///   - done: Called once with true as soon as the condition holds, or false at the timeout.
+	private func waitUntil(timeout: TimeInterval, _ condition: @escaping () -> Bool, done: @escaping (Bool) -> Void) {
+		let deadline = Date().addingTimeInterval(timeout)
+		func tick() {
+			if condition() {
+				done(true)
+			} else if Date() >= deadline {
+				done(false)
+			} else {
+				DispatchQueue.main.asyncAfter(deadline: .now() + 0.04, execute: tick)
+			}
+		}
+		tick()
+	}
+
+	/// - Returns: The element that has keyboard focus system wide, or nil.
+	private static func focusedElement() -> AXUIElement? {
+		var focused: CFTypeRef?
+		guard AXUIElementCopyAttributeValue(AXUIElementCreateSystemWide(), kAXFocusedUIElementAttribute as CFString,
+			&focused) == .success, let element = focused, CFGetTypeID(element) == AXUIElementGetTypeID() else { return nil }
+		return (element as! AXUIElement)
+	}
+
+	/// The Go to Folder field, if it has focus now.
+	///
+	/// It must be a text field or combo box that is not the field that had
+	/// focus before the shortcut, not the Save As name field and not the
+	/// search field, and it must either hold a path already or sit in a
+	/// sheet, popover or dialog: then a path can never land in the file name.
+	/// - Parameter original: The element that had focus before Cmd+Shift+G.
+	/// - Returns: The field, or nil if Go to Folder is not open and focused.
+	private static func goToFolderField(original: AXUIElement?) -> AXUIElement? {
+		guard let field = focusedElement() else { return nil }
+		let role = string(field, kAXRoleAttribute)
+		guard role == "AXTextField" || role == "AXComboBox" else { return nil }
+		if let original = original, CFEqual(field, original) { return nil }
+		if string(field, kAXIdentifierAttribute) == "saveAsNameTextField" { return nil }
+		if string(field, kAXSubroleAttribute) == "AXSearchField" { return nil }
+		// A remote panel may not expose the sheet around the field, but the
+		// Go to Folder field always holds a path (the last one, or the "/"
+		// just typed), which a file name never starts with.
+		if let value = string(field, kAXValueAttribute), value.hasPrefix("/") || value.hasPrefix("~") {
+			return field
+		}
+		// The field's container: Go to Folder is its own sheet or popover.
+		var element: AXUIElement? = field
+		for _ in 0..<12 {
+			guard let current = element, let parent = attributeElement(current, kAXParentAttribute) else { break }
+			let parentRole = string(parent, kAXRoleAttribute)
+			if parentRole == "AXSheet" || parentRole == "AXPopover" || string(parent, kAXSubroleAttribute) == "AXDialog" {
+				return field
+			}
+			element = parent
+		}
+		return nil
+	}
+
+	/// Puts the path into the Go to Folder field: sets AXValue, and types the
+	/// path if the field did not take it (some remote panels refuse writes).
+	/// - Parameters:
+	///   - path: The folder path.
+	///   - field: The verified Go to Folder field.
+	private func enterPath(_ path: String, into field: AXUIElement) {
+		if AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, path as CFString) == .success,
+			Self.string(field, kAXValueAttribute) == path {
+			log("folderSnap: path set in the Go to Folder field")
+			return
+		}
 		log("folderSnap: typing the path into the Go to Folder field")
 		postKey(CGKeyCode(kVK_ANSI_A), flags: .maskCommand)
 		typeText(path)

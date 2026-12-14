@@ -58,6 +58,7 @@ let hotkeyHandler = HotkeyHandler(finder: finderActions)
 // FolderSnap receives its config through router.apply like the other handlers.
 let folderSnap = FolderSnapController()
 let router = EventRouter(handlers: [hotkeyHandler, ZoomHandler(), folderSnap])
+let displayWatcher = DisplayWatcher()
 let startedAt = Date()
 
 // Load before the permission check so the file exists even on a failed first run.
@@ -65,6 +66,7 @@ createConfigIfMissing()
 let watcher = ConfigWatcher {
 	router.apply($0)
 	finderActions.apply($0.finder)
+	displayWatcher.apply($0.displays)
 }
 watcher.start()
 
@@ -114,6 +116,9 @@ func currentStatus() -> DaemonStatus {
 let control = interactive ? nil : ControlListener(status: currentStatus, hotkeys: hotkeyHandler)
 control?.start()
 let wakeMonitor = WakeMonitor { router.verifyTap($0) }
+
+// Needs no permission, so it runs even while the event tap cannot.
+displayWatcher.start()
 
 // A failure exit lets KeepAlive retry with a fresh process after ThrottleInterval.
 var retryTimer: DispatchSourceTimer?
