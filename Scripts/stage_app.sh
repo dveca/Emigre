@@ -2,8 +2,8 @@
 # Assembles Emigre.app (with the Finder extension and EmigreDaemon inside) and
 # signs it inside out: the helper binary, the extension, then the app.
 #	Scripts/stage_app.sh BIN_DIR STAGE_DIR
-# BIN_DIR is the release build folder; STAGE_DIR receives Emigre.app. Set
-# EMIGRE_SIGN_IDENTITY to a certificate name or hash; ad-hoc (-) by default.
+# BIN_DIR is the release build folder; STAGE_DIR receives Emigre.app. Signs as
+# Scripts/signing_identity.sh decides.
 # Used by install.sh and build_dmg.sh so both ship the same bundle.
 set -euo pipefail
 
@@ -11,7 +11,8 @@ set -euo pipefail
 BIN_DIR="$1"
 STAGE="$2"
 SRC_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-SIGN_IDENTITY="${EMIGRE_SIGN_IDENTITY:--}"
+source "$SRC_DIR/Scripts/signing_identity.sh"
+SIGN_IDENTITY="$EMIGRE_SIGN_IDENTITY"
 APP_ID="com.donveca.Emigre"
 APP="$STAGE/Emigre.app"
 APPEX="$APP/Contents/PlugIns/EmigreFinderExtension.appex"

@@ -36,6 +36,18 @@ enum DaemonState: Equatable {
 		}
 	}
 
+	/// A few words for the one-line header; `detail` is the full sentence.
+	var summary: String {
+		switch self {
+		case .unknown: return "Asking launchd"
+		case .notInstalled: return "Move Emigre.app to Applications"
+		case .running(let pid): return "Background service, pid \(pid)"
+		case .loaded: return "Starts on demand"
+		case .stopped: return "Installed, not loaded"
+		case .disabled: return "Zoom and hotkeys are inactive"
+		}
+	}
+
 	/// A sentence that tells the user what the state means and what to do.
 	var detail: String {
 		switch self {
@@ -59,6 +71,8 @@ final class DaemonController: ObservableObject {
 	@Published private(set) var busy: String?
 	@Published private(set) var lastResult: String?
 	@Published private(set) var lastFailed = false
+	// Clears a success message a few seconds after it appears.
+	private var dismissTask: Task<Void, Never>?
 	// Called after every action, so the health checks refresh too.
 	var onChange: (() -> Void)?
 
@@ -150,12 +164,23 @@ final class DaemonController: ObservableObject {
 	private func perform(_ label: String, _ work: () async -> (ok: Bool, message: String)) async {
 		guard busy == nil else { return }
 		busy = label
+		dismissTask?.cancel()
+		lastResult = nil
 		let result = await work()
 		busy = nil
 		lastResult = result.message
 		lastFailed = !result.ok
 		await refresh()
 		onChange?()
+		// Failures stay until the next action, so they can be read.
+		if result.ok {
+			dismissTask = Task {
+				try? await Task.sleep(nanoseconds: 4_000_000_000)
+				if !Task.isCancelled {
+					lastResult = nil
+				}
+			}
+		}
 	}
 
 	/// Waits without blocking the main thread.

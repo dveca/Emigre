@@ -2,13 +2,15 @@
 # Builds dist/Emigre.dmg: a clean release build, Emigre.app with the Finder
 # extension and EmigreDaemon inside, an Applications link and a short README.
 #	Scripts/build_dmg.sh
-# Set EMIGRE_SIGN_IDENTITY to a certificate name or hash; ad-hoc (-) by default.
+# Signs as Scripts/signing_identity.sh decides.
 set -euo pipefail
 
 SRC_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="$SRC_DIR/dist"
 WORK="$SRC_DIR/.build/dmg-stage"
 DMG="$DIST/Emigre.dmg"
+
+source "$SRC_DIR/Scripts/signing_identity.sh"
 
 echo "Building release..."
 swift build -c release --package-path "$SRC_DIR"

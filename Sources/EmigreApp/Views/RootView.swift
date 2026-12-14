@@ -145,8 +145,11 @@ struct RootView: View {
 			VStack(spacing: 0) {
 				StatusHeader()
 				DVDivider()
-				PaneHeader(pane: pane)
-				DVDivider()
+				// The status header above already introduces the Status pane.
+				if pane != .status {
+					PaneHeader(pane: pane)
+					DVDivider()
+				}
 				ConfigBanners()
 				detail
 					.environment(\.paneEnabled, paneOn)
@@ -324,8 +327,12 @@ struct StatusHeader: View {
 			BadgeView(badge: badge)
 			VStack(alignment: .leading, spacing: 2) {
 				Text("Emigre is \(daemon.state.title.lowercased())").font(.headline).foregroundStyle(theme.primaryText)
-				Hint(daemon.busy ?? daemon.state.detail)
+				Text(daemon.busy ?? daemon.state.summary)
+					.font(.caption)
+					.foregroundStyle(theme.secondaryText)
 			}
+			.lineLimit(1)
+			.help(daemon.state.detail)
 			Spacer(minLength: 8)
 			if daemon.busy != nil || health.refreshing {
 				ProgressView().controlSize(.small)
@@ -334,7 +341,7 @@ struct StatusHeader: View {
 				isOn: Binding(get: { daemon.state.isOn }, set: { model.setEnabled($0) }),
 				help: "On: launchctl enable + bootstrap starts EmigreDaemon and the Finder extension. Off: launchctl disable + bootout stops both and keeps them off across restarts. Nothing is uninstalled and permissions are kept.",
 				caption: "Master switch")
-				.frame(width: 190)
+				.fixedSize()
 				.disabled(daemon.busy != nil || daemon.state == .notInstalled || daemon.state == .unknown)
 			DVButton("Restart", systemImage: "arrow.triangle.2.circlepath",
 				help: "Restarts EmigreDaemon now (launchctl kickstart -k). Use it after granting Input Monitoring.",

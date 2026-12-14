@@ -33,9 +33,6 @@ DVD_APP="/Applications/DVDaemon.app"
 DVD_EXT_ID="com.dveca.DVDaemon.FinderSync"
 DVD_CONFIG_DIR="$HOME/.config/dvdaemon"
 LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
-# Ad-hoc by default. Set EMIGRE_SIGN_IDENTITY to a certificate name or hash from
-# "security find-identity -v -p codesigning" to keep permissions across rebuilds.
-SIGN_IDENTITY="${EMIGRE_SIGN_IDENTITY:--}"
 
 # Prints an error and exits.
 # Arguments:
@@ -170,6 +167,9 @@ extension_enabled() {
 # changes on every build, so privacy permissions must be re-added afterwards.
 # Arguments: none
 full_install() {
+	# See Scripts/signing_identity.sh. A stable certificate keeps permissions across rebuilds.
+	source "$SRC_DIR/Scripts/signing_identity.sh"
+	SIGN_IDENTITY="$EMIGRE_SIGN_IDENTITY"
 	build
 	stage_app
 	# sudo first: if it fails, whatever is running now stays running.

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Recopies the release EmigreDaemon binary to /usr/local/bin/EmigreDaemon,
-# ad-hoc signs it, and restarts the user LaunchAgent.
+# signs it (see signing_identity.sh), and restarts the user LaunchAgent.
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 BIN_SRC="$REPO_DIR/.build/release/EmigreDaemon"
@@ -24,8 +24,15 @@ fi
 echo "Copying EmigreDaemon to $BIN_DST..."
 sudo install -m 755 "$BIN_SRC" "$BIN_DST"
 
-echo "Ad-hoc signing $BIN_DST..."
-sudo codesign --force --sign - --identifier "com.donveca.Emigre.daemon" "$BIN_DST"
+source "$REPO_DIR/Scripts/signing_identity.sh"
+echo "Signing $BIN_DST..."
+if [[ "$EMIGRE_SIGN_IDENTITY" == "-" ]]; then
+	sudo codesign --force --sign - --identifier "com.donveca.Emigre.daemon" "$BIN_DST"
+else
+	# A certificate in the login keychain is not visible to root, so sign first.
+	codesign --force --sign "$EMIGRE_SIGN_IDENTITY" --identifier "com.donveca.Emigre.daemon" "$BIN_SRC"
+	sudo install -m 755 "$BIN_SRC" "$BIN_DST"
+fi
 
 # The copy inside Emigre.app (used when /usr/local/bin has none) is re-signed
 # the same way, so its privacy grants can be re-added after a rebuild.

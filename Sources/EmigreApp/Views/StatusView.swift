@@ -26,7 +26,6 @@ struct HealthRow: View {
 	let detail: String
 	var buttonTitle: String?
 	var buttonHelp = ""
-	var buttonCaption = ""
 	var action: (() -> Void)?
 	@Environment(\.theme) private var theme
 
@@ -43,7 +42,7 @@ struct HealthRow: View {
 			}
 			Spacer(minLength: 8)
 			if let buttonTitle = buttonTitle, let action = action {
-				DVButton(buttonTitle, help: buttonHelp, caption: buttonCaption, action: action)
+				DVButton(buttonTitle, help: buttonHelp, caption: "", action: action)
 			}
 		}
 	}
@@ -53,6 +52,7 @@ struct StatusView: View {
 	@EnvironmentObject private var model: AppModel
 	@EnvironmentObject private var daemon: DaemonController
 	@EnvironmentObject private var health: HealthMonitor
+	@Environment(\.theme) private var theme
 
 	private let dateFormat = Date.FormatStyle(date: .abbreviated, time: .standard)
 
@@ -63,70 +63,117 @@ struct StatusView: View {
 				Banner(badge: .warning, title: banner.title, detail: banner.detail)
 			}
 			DVSection("Background Service") {
-				DVInfoRow("State", daemon.state.title)
-				DVInfoRow("Label", "\(daemonLabel) in \(daemon.domain)")
-				if let status = health.status {
-					DVInfoRow("Version", "EmigreDaemon \(status.version), pid \(status.pid)")
-					DVInfoRow("Running since", status.startedAt.formatted(dateFormat))
-				}
+				DVInfoGrid(rows: serviceRows)
 				if let result = daemon.lastResult {
 					Banner(badge: daemon.lastFailed ? .bad : .ok, title: daemon.lastFailed ? "Last action failed" : "Done",
 						detail: result)
 				}
-				DVButton("Uninstall...", systemImage: "trash", role: .destructive,
+			}
+			if isOff {
+				offCard
+			} else {
+				healthSection
+			}
+			setupHelp
+			DVDivider()
+			HStack {
+				Spacer()
+				DVButton("Uninstall...", systemImage: "trash", role: .destructive, placement: .trailing,
 					help: "Stops EmigreDaemon and removes the LaunchAgent, the Finder extension registration, the config folder (to the Trash), any copy in /usr/local/bin (asks for an administrator password or Touch ID) and this app (to the Trash). Asks for confirmation first.",
-					caption: "Removes Emigre completely; asks first") {
+					caption: "Asks first") {
 					model.confirmUninstall()
 				}
 				.disabled(daemon.busy != nil)
 			}
-			DVSection("Permissions and Health", footer: health.refreshedAt.map {
-				"Checked \($0.formatted(date: .omitted, time: .standard)). Rechecked when this window becomes active."
-			}) {
-				HealthRow(title: "Device Control and Data Access (EmigreDaemon)", badge: accessibilityBadge,
-					detail: accessibilityDetail,
-					buttonTitle: "Open Settings...",
-					buttonHelp: "Opens System Settings > Privacy & Security > Device Control and Data Access (called Accessibility before macOS 27). Turn on EmigreDaemon there; if it is missing, click + and add \(activeDaemonPath()).",
-					buttonCaption: "Privacy > Device Control and Data Access") {
-					SettingsPane.open(SettingsPane.deviceControl)
-				}
-				DVDivider()
-				HealthRow(title: "Input Monitoring (EmigreDaemon)", badge: inputBadge, detail: inputDetail,
-					buttonTitle: "Open Settings...",
-					buttonHelp: "Opens System Settings > Privacy & Security > Input Monitoring. Turn on EmigreDaemon there, then click Restart.",
-					buttonCaption: "Privacy > Input Monitoring") {
-					SettingsPane.open(SettingsPane.inputMonitoring)
-				}
-				DVDivider()
-				HealthRow(title: "Finder Extension", badge: extensionBadge, detail: extensionDetail,
-					buttonTitle: "Open Settings...",
-					buttonHelp: "Opens the system's Finder extension settings, where Emigre can be turned on.",
-					buttonCaption: "Login Items & Extensions") {
-					FIFinderSyncController.showExtensionManagementInterface()
-				}
-				DVDivider()
-				HealthRow(title: "Event Tap", badge: tapBadge, detail: tapDetail)
-				DVDivider()
-				HealthRow(title: "Configuration", badge: configBadge, detail: configDetail)
+		}
+	}
+
+	/// true when the service is switched off or not loaded, so nothing can be checked.
+	private var isOff: Bool {
+		daemon.state == .disabled || daemon.state == .stopped
+	}
+
+	/// State, label, version and start time.
+	private var serviceRows: [(label: String, value: String)] {
+		[
+			("State", daemon.state.title),
+			("Label", "\(daemonLabel) in \(daemon.domain)"),
+			("Version", health.status.map { "EmigreDaemon \($0.version), pid \($0.pid)" } ?? "Not running"),
+			("Running since", health.status.map { $0.startedAt.formatted(dateFormat) } ?? "Not running")
+		]
+	}
+
+	/// Shown instead of the health rows while Emigre is off.
+	private var offCard: some View {
+		DVSection("Permissions and Health") {
+			Hint("Emigre is turned off. Turn Enabled on above to check daemon permissions and event tap health.")
+		}
+	}
+
+	/// The five permission and health checks.
+	private var healthSection: some View {
+		DVSection("Permissions and Health", footer: health.refreshedAt.map {
+			"Checked \($0.formatted(date: .omitted, time: .standard)). Rechecked when this window becomes active."
+		}) {
+			HealthRow(title: "Device Control and Data Access", badge: accessibilityBadge,
+				detail: accessibilityDetail,
+				buttonTitle: "Open Settings...",
+				buttonHelp: "Opens System Settings > Privacy & Security > Device Control and Data Access (called Accessibility before macOS 27). Turn on EmigreDaemon there; if it is missing, click + and add \(activeDaemonPath()).") {
+				SettingsPane.open(SettingsPane.deviceControl)
 			}
-			DVSection("Setup Help") {
-				Hint("In both lists (Device Control and Data Access, called Accessibility on macOS 26 and earlier, and Input Monitoring) click +, press Cmd+Shift+G, paste \(activeDaemonPath()) and turn it on. Then click Restart.")
-				Hint("Privacy grants belong to the EmigreDaemon binary. With ad-hoc signing (the default) every reinstall changes its signature, so remove EmigreDaemon from both lists (Device Control and Data Access, and Input Monitoring) and add it again after each reinstall or update.")
-				HStack(spacing: 12) {
-					DVButton("Reveal EmigreDaemon", systemImage: "folder",
-						help: "Shows \(activeDaemonPath()) in Finder, so it can be dragged into the Privacy lists.",
-						caption: "Drag into Privacy lists") {
-						NSWorkspace.shared.selectFile(activeDaemonPath(), inFileViewerRootedAtPath: "")
-					}
-					DVButton("Copy Path", systemImage: "doc.on.doc",
-						help: "Copies \(activeDaemonPath()). In the + file panel press Cmd+Shift+G and paste it.",
-						caption: "For Cmd+Shift+G") {
-						NSPasteboard.general.clearContents()
-						NSPasteboard.general.setString(activeDaemonPath(), forType: .string)
-					}
+			DVDivider()
+			HealthRow(title: "Input Monitoring", badge: inputBadge, detail: inputDetail,
+				buttonTitle: "Open Settings...",
+				buttonHelp: "Opens System Settings > Privacy & Security > Input Monitoring. Turn on EmigreDaemon there, then click Restart.") {
+				SettingsPane.open(SettingsPane.inputMonitoring)
+			}
+			DVDivider()
+			HealthRow(title: "Finder Extension", badge: extensionBadge, detail: extensionDetail,
+				buttonTitle: "Open Settings...",
+				buttonHelp: "Opens the system's Finder extension settings (Login Items & Extensions), where Emigre can be turned on.") {
+				FIFinderSyncController.showExtensionManagementInterface()
+			}
+			DVDivider()
+			HealthRow(title: "Event Tap", badge: tapBadge, detail: tapDetail)
+			DVDivider()
+			HealthRow(title: "Configuration", badge: configBadge, detail: configDetail)
+		}
+	}
+
+	/// The steps to grant the permissions, with the daemon's path at hand.
+	private var setupHelp: some View {
+		let path = activeDaemonPath()
+		return DVSection("Setup Help", footer: "Reinstalled with ad-hoc signing? Remove the old EmigreDaemon entry from both lists first.") {
+			VStack(alignment: .leading, spacing: 6) {
+				step(1, "In the Privacy list click +, press Cmd+Shift+G and paste \(path)")
+				step(2, "Enable it in both Device Control and Data Access and Input Monitoring")
+				step(3, "Click Restart")
+			}
+			HStack(spacing: 12) {
+				DVButton("Reveal EmigreDaemon", systemImage: "folder",
+					help: "Shows \(path) in Finder, so it can be dragged into the Privacy lists.",
+					caption: "") {
+					NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: activeDaemonPath())])
+				}
+				DVButton("Copy Path", systemImage: "doc.on.doc",
+					help: "Copies \(path). In the + file panel press Cmd+Shift+G and paste it.",
+					caption: "") {
+					NSPasteboard.general.clearContents()
+					NSPasteboard.general.setString(activeDaemonPath(), forType: .string)
 				}
 			}
 		}
+	}
+
+	/// One numbered setup step.
+	private func step(_ number: Int, _ text: String) -> some View {
+		HStack(alignment: .firstTextBaseline, spacing: 8) {
+			Text("\(number).").foregroundStyle(theme.secondaryText)
+			Text(text)
+				.foregroundStyle(theme.primaryText)
+				.fixedSize(horizontal: false, vertical: true)
+		}
+		.font(.callout)
 	}
 
 	/// The text for checks that cannot run because the daemon is off.

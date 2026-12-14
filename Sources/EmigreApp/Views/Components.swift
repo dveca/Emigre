@@ -527,12 +527,16 @@ struct DVButton: View {
 			case .below:
 				VStack(alignment: .leading, spacing: 3) {
 					button
-					Hint(caption)
+					if !caption.isEmpty {
+						Hint(caption)
+					}
 				}
 			case .trailing:
 				HStack(spacing: 4) {
 					button
-					Hint(caption)
+					if !caption.isEmpty {
+						Hint(caption)
+					}
 				}
 			}
 		}
@@ -710,6 +714,26 @@ struct DVInfoRow: View {
 				.foregroundStyle(theme.secondaryText)
 				.multilineTextAlignment(.trailing)
 				.textSelection(.enabled)
+		}
+	}
+}
+
+// Read-only values in two aligned columns, labels left.
+struct DVInfoGrid: View {
+	let rows: [(label: String, value: String)]
+	@Environment(\.theme) private var theme
+
+	/// The labels and their values.
+	var body: some View {
+		Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 24, verticalSpacing: 6) {
+			ForEach(rows, id: \.label) { row in
+				GridRow {
+					Text(row.label).foregroundStyle(theme.secondaryText)
+					Text(row.value)
+						.foregroundStyle(theme.primaryText)
+						.textSelection(.enabled)
+				}
+			}
 		}
 	}
 }

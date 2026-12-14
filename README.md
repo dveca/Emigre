@@ -169,7 +169,9 @@ front. To turn one on, add it under `hotkeys` (or use the Hotkeys pane):
 	macOS 27) is needed for the event tap, to start renaming and to toggle hidden files.
 - macOS may ask once to let EmigreDaemon use Desktop, Documents, Downloads or other
 	volumes, and (for hotkeys) to control Finder.
-- With ad-hoc signing these grants reset on every rebuild. With a certificate:
+- With ad-hoc signing these grants reset on every rebuild. To keep them, create a
+	Code Signing certificate named `Emigre Local Dev` (Keychain Access > Certificate
+	Assistant) and trust it for code signing; the scripts pick it up. Or name another:
 	`EMIGRE_SIGN_IDENTITY="Apple Development: ..." ./install.sh`
 - `config.json` and templates must be real files inside `~/.config/emigre`;
 	the sandbox cannot follow a symlink that leads elsewhere.
